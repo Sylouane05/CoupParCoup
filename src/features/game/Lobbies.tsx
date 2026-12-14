@@ -7,6 +7,8 @@ import { getFirebase } from '../../firebase/client'
 import { nicknameFromEmail } from '../auth/auth'
 import { LiveRound } from './LiveRound'
 import type { Round } from './LiveRound'
+import { LiveMatch } from './LiveMatch'
+import type { Match } from './LiveMatch'
 
 const { database } = getFirebase()
 const catalogRef = ref(database, 'seriesCatalog')
@@ -37,7 +39,7 @@ type Room = {
   seriesId: string
   seriesName: string
   members: Record<string, string>
-  round?: Round
+  round?: Round | Match
 }
 
 export function Lobbies({ user }: { user: User }) {
@@ -177,12 +179,14 @@ export function LobbyRoom({ user }: { user: User }) {
     setPending(true)
     setMessage('')
     try {
-      const questionId = (await get(ref(database, `admin/series/${room.seriesId}/question_ids/0`))).val()
-      if (typeof questionId !== 'string') {
+      const questionIds: unknown = (await get(ref(database, `admin/series/${room.seriesId}/question_ids`))).val()
+      if (!Array.isArray(questionIds) || !questionIds.length || questionIds.some((id) => typeof id !== 'string')) {
         setMessage('La série ne contient plus de question disponible.')
         return
       }
-      await set(child(roomsRef, `${code}/round`), { questionId, order, playerCount: order.length } satisfies Round)
+      await set(child(roomsRef, `${code}/round`), {
+        questionId: questionIds[0], questionIds, questionCount: questionIds.length, order, playerCount: order.length,
+      } satisfies Match)
     } catch {
       setMessage('Démarrage impossible. Vérifie que la série et les joueurs sont toujours disponibles.')
     } finally {
@@ -198,7 +202,9 @@ export function LobbyRoom({ user }: { user: User }) {
         <p>Ce salon est fermé ou tu n’en fais pas partie.</p>
         <Link className="btn secondary" to="/parties">Retour aux parties</Link>
       </> : room === undefined ? <p role="status">Chargement du salon.</p> : <>
-        {room.round ? <LiveRound database={database} code={code} round={room.round} uid={user.uid} members={room.members} /> : <>
+        {room.round ? 'questionIds' in room.round
+          ? <LiveMatch database={database} code={code} match={room.round} uid={user.uid} hostUid={room.hostUid} members={room.members} />
+          : <LiveRound database={database} code={code} round={room.round} uid={user.uid} members={room.members} /> : <>
         <h2>{room.seriesName}</h2>
         <label>Code d’invitation <input className="input-text lobby-code" readOnly value={displayCode(code)}
           onFocus={(event) => event.currentTarget.select()} /></label>

@@ -9,17 +9,36 @@ export type Round = {
   moves?: { turn: number; option: number }[]
 }
 
+export type Move = NonNullable<Round['moves']>[number]
+
 type Props = {
   database: Database
   code: string
   uid: string
   members: Record<string, string>
   round: Round
+  questionNumber?: number
+  questionCount?: number
+  startTurn?: number
+  onComplete?: (intruderHit: boolean) => void
 }
 
 type Prompt = { text: string; options: string[] }
 
-export function LiveRound({ database, code, uid, members, round }: Props) {
+export async function readIntruderHit(database: Database, code: string, index: number) {
+  const path = index === 0 ? `roundIntruderHits/${code}` : `followingIntruderHits/${code}/${index}`
+  try {
+    await get(ref(database, path))
+    return true
+  } catch (error) {
+    if (error instanceof Error && /permission.denied/i.test(error.message)) return false
+    throw error
+  }
+}
+
+export function LiveRound({
+  database, code, uid, members, round, questionNumber = 1, questionCount = 1, startTurn = 0, onComplete,
+}: Props) {
   const [prompt, setPrompt] = useState<Prompt>()
   const [loadError, setLoadError] = useState(false)
   const [checkedTurn, setCheckedTurn] = useState(0)
@@ -30,7 +49,7 @@ export function LiveRound({ database, code, uid, members, round }: Props) {
   const moves = round.moves ?? []
   const turn = moves.length
   const lastOption = moves.at(-1)?.option
-  const activeUid = round.order[turn % round.playerCount]
+  const activeUid = round.order[(startTurn + turn) % round.playerCount]
   const picked = new Set(moves.map(({ option }) => option))
   const finished = checkedTurn === turn && intruder !== undefined
 
@@ -53,32 +72,28 @@ export function LiveRound({ database, code, uid, members, round }: Props) {
   useEffect(() => {
     if (lastOption === undefined || pending) return
     let active = true
-    // Firebase grants this read only after a recorded move hits the intruder.
-    get(ref(database, `roundIntruderHits/${code}`)).then(() => {
+    readIntruderHit(database, code, questionNumber - 1).then((hit) => {
       if (!active) return
-      setIntruder(lastOption)
+      const selectedMoves = round.moves ?? []
+      const remainingOption = turn === 6
+        ? Array.from({ length: 7 }, (_, index) => index).find((index) => !selectedMoves.some(({ option }) => option === index))
+        : undefined
+      setIntruder(hit ? lastOption : remainingOption)
       setCheckedTurn(turn)
-    }).catch((error: unknown) => {
-      if (!active) return
-      if (!(error instanceof Error) || !/permission.denied/i.test(error.message)) {
-        setMessage('Impossible de vérifier la réponse. Réessaie.')
-        return
-      }
-      if (turn === 6) {
-        setIntruder(Array.from({ length: 7 }, (_, index) => index)
-          .find((index) => !moves.some(({ option }) => option === index)))
-      }
-      setCheckedTurn(turn)
+      if (hit || turn === 6) onComplete?.(hit)
+    }).catch(() => {
+      if (active) setMessage('Impossible de vérifier la réponse. Réessaie.')
     })
     return () => { active = false }
-  }, [database, code, turn, lastOption, round.moves, pending, retry])
+  }, [database, code, turn, lastOption, round.moves, pending, retry, questionNumber, onComplete])
 
   async function selectOption(option: number) {
     if (activeUid !== uid || pending || checkedTurn !== turn || finished || picked.has(option)) return
     setPending(true)
     setMessage('')
     try {
-      await set(ref(database, `rooms/${code}/round/moves/${turn}`), { turn, option })
+      const roundPath = questionNumber === 1 ? 'round' : `round/following/${questionNumber - 1}`
+      await set(ref(database, `rooms/${code}/${roundPath}/moves/${turn}`), { turn, option })
     } catch {
       setMessage('Réponse non enregistrée. Vérifie que le tour est toujours à toi.')
     } finally {
@@ -92,7 +107,7 @@ export function LiveRound({ database, code, uid, members, round }: Props) {
   return (
     <>
       <div id="game-header">
-        <span className="game-progress">Question 1 / 1</span>
+        <span className="game-progress">Question {questionNumber} / {questionCount}</span>
         <span className="game-current-player" aria-live="polite">
           {finished ? 'Manche terminée' : checkedTurn !== turn ? 'Réponse en cours de vérification'
             : activeUid === uid ? 'À toi de jouer' : `Au tour de ${members[activeUid]}`}

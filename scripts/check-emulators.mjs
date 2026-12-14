@@ -118,7 +118,7 @@ assert.equal((await databaseRequest(questionPath, { method: 'DELETE', token: adm
 assert.equal(await (await databaseRequest(questionPath, { token: administrator.token })).json(), null)
 
 const catalogPath = 'seriesCatalog/test-series'
-const catalogWrite = { method: 'PUT', body: { name: 'Série de test', questionCount: 1 }, token: administrator.token }
+const catalogWrite = { method: 'PUT', body: { name: 'Série de test', questionCount: 2 }, token: administrator.token }
 await expectDenied(catalogPath, { ...catalogWrite, token: player.token })
 assert.equal((await databaseRequest(catalogPath, catalogWrite)).status, 200)
 assert.equal((await databaseRequest('seriesCatalog', { token: player.token })).status, 200)
@@ -147,12 +147,18 @@ await expectDenied(`${roomPath}/members/${administrator.uid}`, { method: 'DELETE
 assert.equal((await databaseRequest(memberPath, { method: 'DELETE', token: player.token })).status, 200)
 await expectDenied(roomPath, { token: player.token })
 assert.equal((await databaseRequest(questionPath, saveQuestion)).status, 200)
-assert.equal((await databaseRequest(seriesPath, saveSeries)).status, 200)
+assert.equal((await databaseRequest('admin/questions/next-question', saveQuestion)).status, 200)
+assert.equal((await databaseRequest(seriesPath, {
+  ...saveSeries, body: { ...saveSeries.body, question_ids: ['test-question', 'next-question'] },
+})).status, 200)
 assert.equal((await databaseRequest(memberPath, joinRoom)).status, 200)
 assert.equal((await databaseRequest(`${questionPath}/question`, { token: player.token })).status, 200)
 await expectDenied(`${questionPath}/intrus_index`, { token: player.token })
 const roundPath = `${roomPath}/round`
-const round = { questionId: 'test-question', order: [administrator.uid, player.uid], playerCount: 2 }
+const round = {
+  questionId: 'test-question', order: [administrator.uid, player.uid], playerCount: 2,
+  questionIds: ['test-question', 'next-question'], questionCount: 2,
+}
 const startRound = { method: 'PUT', token: administrator.token, body: round }
 await expectDenied(roundPath, { ...startRound, token: player.token })
 await expectDenied(roundPath, { ...startRound, body: { ...round, questionId: 'invalid' } })
@@ -162,13 +168,30 @@ const hitPath = 'roundIntruderHits/K7ME4TQX'
 const play = (turn, option, token) => ({ method: 'PUT', token, body: { turn, option } })
 await expectDenied(hitPath, { token: player.token })
 await expectDenied(`${roundPath}/moves/0`, play(0, 0, player.token))
+const nextPath = `${roundPath}/following/1`
+const advance = {
+  method: 'PUT', token: administrator.token,
+  body: { index: 1, previousLastTurn: 2, questionId: 'next-question', startTurn: 1 },
+}
+await expectDenied(nextPath, advance)
 assert.equal((await databaseRequest(`${roundPath}/moves/0`, play(0, 0, administrator.token))).status, 200)
 await expectDenied(hitPath, { token: player.token })
 await expectDenied(`${roundPath}/moves/1`, play(1, 0, player.token))
-assert.equal((await databaseRequest(`${roundPath}/moves/1`, play(1, 6, player.token))).status, 200)
+assert.equal((await databaseRequest(`${roundPath}/moves/1`, play(1, 1, player.token))).status, 200)
+assert.equal((await databaseRequest(`${roundPath}/moves/2`, play(2, 6, administrator.token))).status, 200)
 assert.equal((await databaseRequest(hitPath, { token: player.token })).status, 200)
 await expectDenied(hitPath)
-await expectDenied(`${roundPath}/moves/2`, play(2, 1, administrator.token))
+await expectDenied(`${roundPath}/moves/3`, play(3, 2, player.token))
+await expectDenied(nextPath, { ...advance, token: player.token })
+await expectDenied(nextPath, { ...advance, body: { ...advance.body, startTurn: 0 } })
+assert.equal((await databaseRequest(nextPath, advance)).status, 200)
+await expectDenied(`${nextPath}/moves/0`, play(0, 6, administrator.token))
+await expectDenied('followingIntruderHits/K7ME4TQX/1', { token: player.token })
+assert.equal((await databaseRequest(`${nextPath}/moves/0`, play(0, 6, player.token))).status, 200)
+assert.equal((await databaseRequest('followingIntruderHits/K7ME4TQX/1', { token: player.token })).status, 200)
+await expectDenied(`${roundPath}/following/2`, {
+  ...advance, body: { ...advance.body, index: 2, previousLastTurn: 0, startTurn: 0 },
+})
 assert.equal((await databaseRequest(roomPath, { method: 'DELETE', token: administrator.token })).status, 200)
 await expectDenied(memberPath, joinRoom)
 

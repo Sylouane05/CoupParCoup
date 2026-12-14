@@ -16,7 +16,7 @@ Vérifications locales avec Node.js 24 : installation hors ligne, contrôle Type
 
 ## Suite
 
-1. Étapes 11 et 12 - Enchaînement des questions, scores et classement.
+1. Vérification dans deux navigateurs d’une partie complète et de la reprise après rechargement.
 2. L'import et l'export depuis l'administration sont reportés. Le jeu utilise les données déjà importées dans Firebase.
 3. Étapes 13 et 14 - Tests multijoueurs et vérification des transitions et lectures autorisées par les règles RTDB. Documenter les limites observées sous Spark et poursuivre les ajustements ergonomiques.
 
@@ -57,3 +57,7 @@ Un joueur connecté peut créer un salon à partir d'une série non vide et invi
 ## Première manche synchronisée
 
 L'hôte lance la première question de la série lorsque deux joueurs sont présents. Les règles contrôlent l'ordre des tours et refusent les réponses déjà choisies ou déposées après la fin de la manche. Les textes des propositions sont lisibles par les joueurs connectés, et l'index de l'intrus reste réservé à l'administration. Évite de modifier la question en cours de manche, car le plateau et les règles s'appuient sur la question enregistrée.
+
+## Partie complète
+
+L'hôte passe à la question suivante en fin de manche. L'ordre des questions et la rotation se poursuivent jusqu'au classement final. Le score de départ égale le nombre de questions et chaque intrus sélectionné coûte un point à son auteur. Les scores sont recalculés à partir des réponses enregistrées, y compris après rechargement.
