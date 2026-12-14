@@ -16,11 +16,16 @@ Vérifications locales avec Node.js 24 : installation hors ligne, contrôle Type
 
 ## Suite
 
-1. Étape 2 — Configuration Firebase Spark, Authentication, Realtime Database, Hosting et Emulator Suite. Commencer localement avec des règles fermées.
-2. Étapes 3 à 7 — Authentification par pseudo avec e-mail technique, rôles protégés, administration et compatibilité JSON.
-3. Étapes 8 à 12 — Tableau de bord, invitations, lobby, jeu temps réel et classement.
-4. Étapes 13 et 14 — Tests multijoueurs et vérification des transitions et lectures autorisées par les règles RTDB. Documenter les limites observées sous Spark et poursuivre les ajustements ergonomiques.
+1. Étapes 3 à 7 - Authentification par pseudo avec e-mail technique, rôles protégés, administration et compatibilité JSON.
+2. Étapes 8 à 12 - Tableau de bord, invitations, lobby, jeu temps réel et classement.
+3. Étapes 13 et 14 - Tests multijoueurs et vérification des transitions et lectures autorisées par les règles RTDB. Documenter les limites observées sous Spark et poursuivre les ajustements ergonomiques.
 
-Commit proposé : `chore: intègre le socle Vite de Coup par Coup`.
+Le dépôt local est initialisé et le socle Vite est commité.
 
-L'environnement a refusé la création de `.git`. Le dépôt local reste à initialiser depuis un terminal autorisé avec `git init -b main`.
+## Étape 2 — Firebase Spark en local
+
+Le SDK Firebase est installé et le module `src/firebase/local.ts` initialise les clients Authentication et Realtime Database pour le projet de démonstration `demo-coup-par-coup`. Il sera utilisé par le parcours d'inscription à l'étape 3. Hosting sert `dist/` et redirige les routes React vers `index.html`. Les règles Realtime Database refusent toute lecture et toute écriture.
+
+La suite locale couvre Authentication, Realtime Database et Hosting. Le test de démarrage vérifie les refus d'accès pour un visiteur et un compte authentifié, ainsi que l'accueil et l'accès direct à `/apercu` via Hosting. Aucun projet distant n'est configuré.
+
+Commit proposé : `chore: configure les émulateurs Firebase`.

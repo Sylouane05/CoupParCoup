@@ -1,5 +1,8 @@
 node_modules/
 dist/
+.firebase/
+firebase-debug.log*
+*-debug.log
 /Coup-par-Coup-V2.zip
 *.local
 .env
