@@ -8,8 +8,10 @@
   },
   "scripts": {
     "dev": "vite",
+    "dev:firebase": "vite --mode firebase",
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build",
+    "build:firebase": "npm run typecheck && vite build --mode firebase --outDir dist-firebase",
     "preview": "vite preview",
     "emulators": "npm run build && firebase emulators:start --project demo-coup-par-coup --only auth,database,hosting",
     "test:emulators": "npm run build && firebase emulators:exec --project demo-coup-par-coup --only auth,database,hosting \"node scripts/check-emulators.mjs\""

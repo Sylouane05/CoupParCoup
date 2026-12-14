@@ -28,9 +28,9 @@ try {
     assert.equal(auth.currentUser, null)
     const session = await logIn(nickname.toUpperCase(), password)
     assert.equal(session.user.uid, user.uid)
-    player = { uid: user.uid, token: await session.user.getIdToken() }
+    player = { uid: user.uid, token: await session.user.getIdToken(), nickname }
     const adminSession = await register(`admin_${suffix}`, password)
-    administrator = { uid: adminSession.user.uid, token: await adminSession.user.getIdToken() }
+    administrator = { uid: adminSession.user.uid, token: await adminSession.user.getIdToken(), nickname: `admin_${suffix}` }
   } finally {
     await deleteApp(auth.app)
   }
@@ -86,11 +86,74 @@ await expectDenied('admin', { token: player.token })
 assert.equal((await databaseRequest('admin', { token: administrator.token })).status, 200)
 await expectDenied('admin', { ...grant, token: administrator.token })
 
+const questionPath = 'admin/questions/test-question'
+const question = {
+  question: 'Quel est l’intrus ?',
+  propositions: Array.from({ length: 7 }, (_, index) => ({
+    text: `Proposition ${index + 1}`,
+    fun_fact: '',
+  })),
+  intrus_index: 6,
+}
+const saveQuestion = { method: 'PUT', body: question, token: administrator.token }
+await expectDenied(questionPath, { ...saveQuestion, token: player.token })
+await expectDenied(questionPath, { ...saveQuestion, body: { ...question, intrus_index: 1.5 } })
+await expectDenied(questionPath, { ...saveQuestion, body: { ...question, propositions: question.propositions.slice(1) } })
+await expectDenied(questionPath, { ...saveQuestion, body: { ...question, question: '   ' } })
+assert.equal((await databaseRequest(questionPath, saveQuestion)).status, 200)
+const revisedQuestion = { ...question, question: 'Trouve l’intrus.' }
+assert.equal((await databaseRequest(questionPath, { ...saveQuestion, body: revisedQuestion })).status, 200)
+const savedQuestion = await databaseRequest(questionPath, { token: administrator.token })
+assert.deepEqual(await savedQuestion.json(), revisedQuestion)
+const seriesPath = 'admin/series/test-series'
+const saveSeries = { method: 'PUT', body: { name: 'Série de test', question_ids: ['test-question'] }, token: administrator.token }
+await expectDenied(seriesPath, { ...saveSeries, token: player.token })
+await expectDenied(seriesPath, { ...saveSeries, body: { name: 'Série invalide', question_ids: ['unknown'] } })
+assert.equal((await databaseRequest(seriesPath, saveSeries)).status, 200)
+assert.deepEqual(await (await databaseRequest(seriesPath, { token: administrator.token })).json(), saveSeries.body)
+assert.equal((await databaseRequest(seriesPath, { ...saveSeries, body: { name: 'Série vide' } })).status, 200)
+assert.equal((await databaseRequest(seriesPath, { method: 'DELETE', token: administrator.token })).status, 200)
+await expectDenied(questionPath, { method: 'DELETE', token: player.token })
+assert.equal((await databaseRequest(questionPath, { method: 'DELETE', token: administrator.token })).status, 200)
+assert.equal(await (await databaseRequest(questionPath, { token: administrator.token })).json(), null)
+
+const catalogPath = 'seriesCatalog/test-series'
+const catalogWrite = { method: 'PUT', body: { name: 'Série de test', questionCount: 1 }, token: administrator.token }
+await expectDenied(catalogPath, { ...catalogWrite, token: player.token })
+assert.equal((await databaseRequest(catalogPath, catalogWrite)).status, 200)
+assert.equal((await databaseRequest('seriesCatalog', { token: player.token })).status, 200)
+await expectDenied('seriesCatalog')
+
+const roomPath = 'rooms/-test_room_code_1234'
+const memberPath = `${roomPath}/members/${player.uid}`
+const room = { hostUid: administrator.uid, seriesId: 'test-series', seriesName: 'Série de test', members: { [administrator.uid]: administrator.nickname } }
+const createRoom = { token: administrator.token, method: 'PUT', body: room }
+const joinRoom = { token: player.token, method: 'PUT', body: player.nickname }
+await expectDenied(memberPath, joinRoom)
+await expectDenied(roomPath, { ...createRoom, body: { ...room, seriesName: 'Autre série' } })
+await expectDenied(roomPath, { ...createRoom, body: { ...room, members: { ...room.members, [player.uid]: player.nickname } } })
+assert.equal((await databaseRequest(roomPath, createRoom)).status, 200)
+await expectDenied(roomPath, { token: player.token })
+await expectDenied(memberPath, { ...joinRoom, body: administrator.nickname })
+assert.equal((await databaseRequest(memberPath, joinRoom)).status, 200)
+assert.equal((await databaseRequest(memberPath, joinRoom)).status, 200)
+assert.deepEqual(await (await databaseRequest(roomPath, { token: player.token })).json(), {
+  ...room, members: { ...room.members, [player.uid]: player.nickname },
+})
+await expectDenied('rooms', { token: player.token })
+await expectDenied(roomPath, { method: 'DELETE', token: player.token })
+await expectDenied(`${roomPath}/members/${administrator.uid}`, { method: 'DELETE', token: administrator.token })
+assert.equal((await databaseRequest(memberPath, { method: 'DELETE', token: player.token })).status, 200)
+await expectDenied(roomPath, { token: player.token })
+assert.equal((await databaseRequest(roomPath, { method: 'DELETE', token: administrator.token })).status, 200)
+await expectDenied(memberPath, joinRoom)
+
 const revokedRole = await databaseRequest(adminRole, { method: 'DELETE', token: 'owner' })
 assert.equal(revokedRole.status, 200)
 await expectDenied('admin', { token: administrator.token })
+await expectDenied(questionPath, saveQuestion)
 
-for (const path of ['/', '/apercu', '/inscription', '/connexion', '/compte', '/admin']) {
+for (const path of ['/', '/apercu', '/inscription', '/connexion', '/compte', '/admin', '/parties', '/salon/-test_room_code_1234']) {
   const page = await fetch(`http://127.0.0.1:5000${path}`)
   assert.equal(page.status, 200)
   assert.match(await page.text(), /id="app"/)

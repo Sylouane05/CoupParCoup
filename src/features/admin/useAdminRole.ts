@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { User } from 'firebase/auth'
 import { onValue, ref } from 'firebase/database'
-import { getLocalFirebase } from '../../firebase/local'
+import { getFirebase } from '../../firebase/client'
 
 type RoleStatus = 'loading' | 'player' | 'admin' | 'error'
 
@@ -11,7 +11,7 @@ export function useAdminRole(user: User | null | undefined): RoleStatus {
   useEffect(() => {
     if (!user) return
 
-    const { database } = getLocalFirebase()
+    const { database } = getFirebase()
     return onValue(ref(database, `adminUids/${user.uid}`), (snapshot) => {
       setResult({ user, status: snapshot.val() === true ? 'admin' : 'player' })
     }, () => {

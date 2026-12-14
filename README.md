@@ -41,6 +41,23 @@ Cette commande lance sa propre suite locale et l'arrête à la fin. Arrêter une
 
 ## Comptes joueurs
 
+### Utiliser Firebase en ligne
+
+Dans le projet Spark, enregistre une application Web, active **Adresse e-mail/Mot de passe** dans Authentication et crée une Realtime Database en mode verrouillé. Copie `.env.example` dans `.env.firebase.local` et renseigne les valeurs du SDK Web, dont `databaseURL` pour la base créée.
+
+Déploie les règles sur le projet dédié à Coup par Coup en indiquant son ID explicitement, puis lance Vite en mode Firebase.
+
+```powershell
+firebase deploy --only database --project ID_DU_PROJET
+npm run dev:firebase
+```
+
+Le navigateur utilise alors les comptes et les questions du projet Spark. Pour promouvoir un compte, copie son UID depuis **Authentication** dans la console Firebase et ajoute `adminUids/<UID>` avec la valeur booléenne `true` dans **Realtime Database**. Le compte doit avoir été créé dans le projet Spark.
+
+`npm run dev` continue d'utiliser les émulateurs. `npm run build:firebase` génère le build en ligne dans `dist-firebase/`.
+
+### Inscription et connexion
+
 Depuis l'accueil, choisir **Créer un compte** ou **Se connecter**. Le pseudo accepte 3 à 24 caractères après normalisation. Les espaces aux extrémités, la casse et les accents sont ignorés. Par exemple, `Éloi` et `eloi` désignent le même compte. Le pseudo normalisé est affiché dans **Mon compte**.
 
 Firebase Auth gère les mots de passe et l'unicité via une adresse technique générée depuis le pseudo. La récupération par e-mail est indisponible. La session persiste dans le navigateur sur l'adresse utilisée jusqu'à déconnexion. Les comptes d'émulation sont temporaires par défaut et disparaissent au redémarrage de la suite.
@@ -51,4 +68,14 @@ Firebase Auth gère les mots de passe et l'unicité via une adresse technique g�
 2. Dans [l’interface des émulateurs](http://127.0.0.1:4000), ouvrir **Authentication** et copier l’UID de ce compte.
 3. Dans **Realtime Database**, ajouter dans `adminUids` une entrée dont la clé est cet UID et la valeur le booléen `true`. Créer le nœud `adminUids` s’il n’existe pas.
 
-Le menu affiche **Administration** dès que le rôle est reconnu. Supprimer l’entrée retire l’accès. Chaque compte peut lire sa propre entrée. Seul un opérateur de la base peut modifier la liste. La gestion des questions et des séries sera ajoutée aux prochaines étapes.
+Le menu affiche **Administration** dès que le rôle est reconnu. Supprimer l'entrée retire l'accès. Chaque compte peut lire sa propre entrée. Seul un opérateur de la base peut modifier la liste.
+
+Dans **Administration**, tu peux créer, modifier et supprimer des questions. Renseigne sept propositions, sélectionne l'intrus et ajoute les anecdotes souhaitées. Les questions sont enregistrées dans Realtime Database.
+
+Dans **Administration → Séries**, nomme la série et ajoute ses questions dans l'ordre souhaité. Une série peut être vide. Retire une question des séries qui l'utilisent avant de la supprimer.
+
+## Salons multijoueurs
+
+Connecte-toi et ouvre **Jouer en ligne**. Choisis une série avec des questions, crée un salon et partage son code. Les autres joueurs connectés saisissent ce code dans **Rejoindre un salon**. La liste se met à jour à chaque arrivée ou départ. L'hôte ferme le salon depuis sa page.
+
+Pour tester avec deux comptes depuis la même machine, utilise deux profils de navigateur ou une fenêtre privée pour le deuxième compte. En local, crée au moins une série non vide dans l'administration pour alimenter le catalogue de l'émulateur. Le projet Spark contient le catalogue issu de la V1.

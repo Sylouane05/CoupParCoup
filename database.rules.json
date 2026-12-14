@@ -2,13 +2,91 @@
   "rules": {
     ".read": false,
     ".write": false,
+    "seriesCatalog": {
+      ".read": "auth != null",
+      "$id": {
+        ".write": "auth != null && root.child('adminUids').child(auth.uid).val() === true",
+        ".validate": "newData.hasChildren(['name', 'questionCount'])",
+        "name": {
+          ".validate": "newData.isString() && newData.val().matches(/[^ ]/)"
+        },
+        "questionCount": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0"
+        },
+        "$other": { ".validate": false }
+      }
+    },
+    "rooms": {
+      "$code": {
+        ".read": "auth != null && data.child('members').child(auth.uid).exists()",
+        ".write": "auth != null && ((!data.exists() && newData.exists() && $code.matches(/^[-A-Za-z0-9_]{20}$/) && newData.child('hostUid').val() === auth.uid) || (data.child('hostUid').val() === auth.uid && !newData.exists()))",
+        ".validate": "newData.hasChildren(['hostUid', 'seriesId', 'seriesName', 'members']) && newData.child('hostUid').isString() && newData.child('members').child(newData.child('hostUid').val()).exists()",
+        "hostUid": {
+          ".validate": "newData.val() === auth.uid"
+        },
+        "seriesId": {
+          ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]+$/) && root.child('seriesCatalog').child(newData.val()).child('questionCount').val() > 0"
+        },
+        "seriesName": {
+          ".validate": "newData.isString() && newData.val() === root.child('seriesCatalog').child(newData.parent().child('seriesId').val()).child('name').val()"
+        },
+        "members": {
+          "$uid": {
+            ".write": "auth != null && $uid === auth.uid && root.child('rooms').child($code).exists() && (newData.exists() || root.child('rooms').child($code).child('hostUid').val() !== auth.uid)",
+            ".validate": "$uid === auth.uid && newData.isString() && newData.val().matches(/^[a-z0-9_-]{3,24}$/) && auth.token.email === newData.val() + '@joueurs.coup-par-coup.invalid'"
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    },
     "adminUids": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid"
       }
     },
     "admin": {
-      ".read": "auth != null && root.child('adminUids').child(auth.uid).val() === true"
+      ".read": "auth != null && root.child('adminUids').child(auth.uid).val() === true",
+      "series": {
+        "$id": {
+          ".write": "auth != null && root.child('adminUids').child(auth.uid).val() === true",
+          ".validate": "newData.hasChild('name')",
+          "name": {
+            ".validate": "newData.isString() && newData.val().matches(/[^ ]/)"
+          },
+          "question_ids": {
+            "$index": {
+              ".validate": "$index.matches(/^(0|[1-9][0-9]*)$/) && newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]+$/) && root.child('admin/questions').child(newData.val()).exists()"
+            }
+          },
+          "$other": { ".validate": false }
+        }
+      },
+      "questions": {
+        "$id": {
+          ".write": "auth != null && root.child('adminUids').child(auth.uid).val() === true",
+          ".validate": "newData.hasChildren(['question', 'propositions', 'intrus_index'])",
+          "question": {
+            ".validate": "newData.isString() && newData.val().matches(/[^ ]/)"
+          },
+          "intrus_index": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 6 && newData.val() % 1 === 0"
+          },
+          "propositions": {
+            ".validate": "newData.hasChildren(['0', '1', '2', '3', '4', '5', '6'])",
+            "$index": {
+              ".validate": "$index.matches(/^[0-6]$/) && newData.hasChildren(['text', 'fun_fact'])",
+              "text": {
+                ".validate": "newData.isString() && newData.val().matches(/[^ ]/)"
+              },
+              "fun_fact": {
+                ".validate": "newData.isString()"
+              },
+              "$other": { ".validate": false }
+            }
+          },
+          "$other": { ".validate": false }
+        }
+      }
     }
   }
 }

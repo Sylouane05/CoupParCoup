@@ -1,9 +1,9 @@
 import { FirebaseError } from 'firebase/app'
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth'
-import { getLocalFirebase } from '../../firebase/local'
+import { getFirebase, usesEmulators } from '../../firebase/client'
 
 const emailSuffix = '@joueurs.coup-par-coup.invalid'
-export const { auth } = getLocalFirebase()
+export const { auth } = getFirebase()
 
 function emailFromNickname(nickname: string) {
   const normalized = nickname.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -43,7 +43,9 @@ export function authErrorMessage(error: unknown) {
     case 'auth/too-many-requests':
       return 'Trop de tentatives. Réessaie dans quelques instants.'
     case 'auth/network-request-failed':
-      return 'La connexion à Firebase a échoué. Vérifie que les émulateurs sont démarrés.'
+      return usesEmulators
+        ? 'La connexion à Firebase a échoué. Vérifie que les émulateurs sont démarrés.'
+        : 'La connexion à Firebase a échoué. Vérifie ta connexion Internet.'
     default:
       return 'Une erreur est survenue. Réessaie dans quelques instants.'
   }

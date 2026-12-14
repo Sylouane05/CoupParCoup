@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react'
 import { onAuthStateChanged } from 'firebase/auth'
 import type { User } from 'firebase/auth'
-import { Link, Navigate, Route, Routes } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Account } from '../features/auth/Account'
 import { AuthForm } from '../features/auth/AuthForm'
 import { auth } from '../features/auth/auth'
 import { AdminPage } from '../features/admin/AdminPage'
 import { useAdminRole } from '../features/admin/useAdminRole'
 import { GamePreview } from '../features/game/GamePreview'
+import { Lobbies, LobbyRoom } from '../features/game/Lobbies'
 
 export function App() {
   const [user, setUser] = useState<User | null>()
   useEffect(() => onAuthStateChanged(auth, setUser), [])
   const adminRole = useAdminRole(user)
+  const { pathname } = useLocation()
 
   const sessionLoading = <section className="card"><p role="status">Vérification de la session…</p></section>
 
@@ -24,7 +26,8 @@ export function App() {
             <h1>Coup par Coup</h1>
             <h2>Menu principal</h2>
             <div className="menu-buttons">
-              <Link className="btn big primary" to="/apercu">Aperçu du plateau</Link>
+              {user && <Link className="btn big primary" to="/parties">Jouer en ligne</Link>}
+              <Link className={`btn big ${user ? 'secondary' : 'primary'}`} to="/apercu">Aperçu du plateau</Link>
               {user && <Link className="btn big secondary" to="/compte">Mon compte</Link>}
               {adminRole === 'admin' && <Link className="btn big secondary" to="/admin">Administration</Link>}
               {user === null && <>
@@ -35,6 +38,10 @@ export function App() {
           </section>
         } />
         <Route path="/apercu" element={<GamePreview />} />
+        <Route path="/parties" element={user === undefined ? sessionLoading : user
+          ? <Lobbies user={user} /> : <Navigate to="/connexion" replace />} />
+        <Route path="/salon/:code" element={user === undefined ? sessionLoading : user
+          ? <LobbyRoom key={pathname} user={user} /> : <Navigate to="/connexion" replace />} />
         <Route path="/connexion" element={user === undefined ? sessionLoading : user
           ? <Navigate to="/compte" replace /> : <AuthForm key="login" mode="login" />} />
         <Route path="/inscription" element={user === undefined ? sessionLoading : user

@@ -13,6 +13,50 @@
   margin-bottom: 1rem;
 }
 
+.admin-editor {
+  margin: 24px auto;
+  text-align: left;
+}
+
+.admin-editor fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.admin-editor legend {
+  margin: 16px 0 8px;
+}
+
+.admin-questions {
+  padding-inline-start: 0;
+}
+
+.admin-question,
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-proposition {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.admin-series-order li + li {
+  margin-top: 8px;
+}
+
+.admin-series-order .btn {
+  margin-inline-start: 8px;
+}
+
 @media (max-width: 520px) {
   #app {
     padding: 12px;

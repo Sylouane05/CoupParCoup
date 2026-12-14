@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-firebase/
 .firebase/
 firebase-debug.log*
 *-debug.log
