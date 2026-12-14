@@ -4,6 +4,11 @@
   text-decoration: none;
 }
 
+.auth-form {
+  max-width: 440px;
+  margin: 24px auto 0;
+}
+
 #preview-title {
   margin-bottom: 1rem;
 }

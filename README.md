@@ -37,4 +37,10 @@ Le projet de démonstration `demo-coup-par-coup` fonctionne avec les services lo
 npm run test:emulators
 ```
 
-Cette commande lance sa propre suite locale et l'arrête à la fin. Arrêter une suite déjà en cours avant de la lancer. Le test vérifie la création d'un compte de test, le refus des lectures et écritures avec et sans jeton, et l'accès direct aux routes React via Hosting.
+Cette commande lance sa propre suite locale et l'arrête à la fin. Arrêter une suite déjà en cours avant de la lancer. Le test vérifie l'inscription, les doublons, la connexion, la déconnexion, le refus des lectures et écritures avec et sans jeton, et l'accès direct aux routes React via Hosting.
+
+## Comptes joueurs
+
+Depuis l'accueil, choisir **Créer un compte** ou **Se connecter**. Le pseudo accepte 3 à 24 caractères après normalisation. Les espaces aux extrémités, la casse et les accents sont ignorés. Par exemple, `Éloi` et `eloi` désignent le même compte. Le pseudo normalisé est affiché dans **Mon compte**.
+
+Firebase Auth gère les mots de passe et l'unicité via une adresse technique générée depuis le pseudo. La récupération par e-mail est indisponible. La session persiste dans le navigateur sur l'adresse utilisée jusqu'à déconnexion. Les comptes d'émulation sont temporaires par défaut et disparaissent au redémarrage de la suite.
