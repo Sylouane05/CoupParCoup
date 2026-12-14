@@ -37,10 +37,18 @@ Le projet de démonstration `demo-coup-par-coup` fonctionne avec les services lo
 npm run test:emulators
 ```
 
-Cette commande lance sa propre suite locale et l'arrête à la fin. Arrêter une suite déjà en cours avant de la lancer. Le test vérifie l'inscription, les doublons, la connexion, la déconnexion, le refus des lectures et écritures avec et sans jeton, et l'accès direct aux routes React via Hosting.
+Cette commande lance sa propre suite locale et l'arrête à la fin. Arrêter une suite déjà en cours avant de la lancer. Le test vérifie les comptes joueurs, la protection de la liste des administrateurs, l'accès aux données d'administration avant et après le retrait du rôle, et les routes React via Hosting.
 
 ## Comptes joueurs
 
 Depuis l'accueil, choisir **Créer un compte** ou **Se connecter**. Le pseudo accepte 3 à 24 caractères après normalisation. Les espaces aux extrémités, la casse et les accents sont ignorés. Par exemple, `Éloi` et `eloi` désignent le même compte. Le pseudo normalisé est affiché dans **Mon compte**.
 
 Firebase Auth gère les mots de passe et l'unicité via une adresse technique générée depuis le pseudo. La récupération par e-mail est indisponible. La session persiste dans le navigateur sur l'adresse utilisée jusqu'à déconnexion. Les comptes d'émulation sont temporaires par défaut et disparaissent au redémarrage de la suite.
+
+## Donner le rôle administrateur en local
+
+1. Démarrer la suite avec `npm run emulators` et créer un compte dans le jeu.
+2. Dans [l’interface des émulateurs](http://127.0.0.1:4000), ouvrir **Authentication** et copier l’UID de ce compte.
+3. Dans **Realtime Database**, ajouter dans `adminUids` une entrée dont la clé est cet UID et la valeur le booléen `true`. Créer le nœud `adminUids` s’il n’existe pas.
+
+Le menu affiche **Administration** dès que le rôle est reconnu. Supprimer l’entrée retire l’accès. Chaque compte peut lire sa propre entrée. Seul un opérateur de la base peut modifier la liste. La gestion des questions et des séries sera ajoutée aux prochaines étapes.

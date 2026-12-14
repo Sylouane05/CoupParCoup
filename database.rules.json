@@ -1,6 +1,14 @@
 {
   "rules": {
     ".read": false,
-    ".write": false
+    ".write": false,
+    "adminUids": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      }
+    },
+    "admin": {
+      ".read": "auth != null && root.child('adminUids').child(auth.uid).val() === true"
+    }
   }
 }

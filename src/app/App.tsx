@@ -5,11 +5,14 @@ import { Link, Navigate, Route, Routes } from 'react-router-dom'
 import { Account } from '../features/auth/Account'
 import { AuthForm } from '../features/auth/AuthForm'
 import { auth } from '../features/auth/auth'
+import { AdminPage } from '../features/admin/AdminPage'
+import { useAdminRole } from '../features/admin/useAdminRole'
 import { GamePreview } from '../features/game/GamePreview'
 
 export function App() {
   const [user, setUser] = useState<User | null>()
   useEffect(() => onAuthStateChanged(auth, setUser), [])
+  const adminRole = useAdminRole(user)
 
   const sessionLoading = <section className="card"><p role="status">Vérification de la session…</p></section>
 
@@ -23,6 +26,7 @@ export function App() {
             <div className="menu-buttons">
               <Link className="btn big primary" to="/apercu">Aperçu du plateau</Link>
               {user && <Link className="btn big secondary" to="/compte">Mon compte</Link>}
+              {adminRole === 'admin' && <Link className="btn big secondary" to="/admin">Administration</Link>}
               {user === null && <>
                 <Link className="btn big secondary" to="/connexion">Se connecter</Link>
                 <Link className="btn big secondary" to="/inscription">Créer un compte</Link>
@@ -37,6 +41,17 @@ export function App() {
           ? <Navigate to="/compte" replace /> : <AuthForm key="register" mode="register" />} />
         <Route path="/compte" element={user === undefined ? sessionLoading : user
           ? <Account user={user} /> : <Navigate to="/connexion" replace />} />
+        <Route path="/admin" element={
+          user === null ? <Navigate to="/connexion" replace />
+            : adminRole === 'loading' ? sessionLoading
+            : adminRole === 'admin' ? <AdminPage />
+            : <section className="card">
+              <h1>{adminRole === 'error' ? 'Vérification indisponible' : 'Accès réservé'}</h1>
+              <div className="menu-buttons">
+                <Link className="btn big secondary" to="/">Retour au menu</Link>
+              </div>
+            </section>
+        } />
         <Route path="*" element={
           <section className="card">
             <h1>Page introuvable</h1>

@@ -16,7 +16,7 @@ Vérifications locales avec Node.js 24 : installation hors ligne, contrôle Type
 
 ## Suite
 
-1. Étapes 4 à 7 - Rôles protégés, administration et compatibilité JSON.
+1. Étapes 5 à 7 - Administration des questions, des séries et compatibilité JSON.
 2. Étapes 8 à 12 - Tableau de bord, invitations, lobby, jeu temps réel et classement.
 3. Étapes 13 et 14 - Tests multijoueurs et vérification des transitions et lectures autorisées par les règles RTDB. Documenter les limites observées sous Spark et poursuivre les ajustements ergonomiques.
 
@@ -32,6 +32,12 @@ La suite locale couvre Authentication, Realtime Database et Hosting. Le test de 
 
 Les joueurs peuvent s'inscrire, se connecter et se déconnecter sur l'émulateur Authentication. Le pseudo normalisé en minuscules sans accents détermine directement l'adresse technique réservée à l'application. Firebase Auth garantit l'unicité et conserve la session côté navigateur. La route `/compte` attend la restauration de session avant de décider si elle doit rediriger vers la connexion.
 
-La Realtime Database reste fermée. Les rôles administrateur seront traités à l'étape 4. La récupération par e-mail est indisponible avec les adresses techniques.
+La récupération par e-mail est indisponible avec les adresses techniques.
 
-Commit proposé : `feat: ajoute les comptes joueurs par pseudo`.
+## Étape 4 — Rôle administrateur
+
+Les règles Firebase vérifient l'UID du compte dans `adminUids` avant d'autoriser la lecture de `admin`. Un joueur peut lire sa propre entrée. La liste et le contenu du chemin `admin` sont en lecture seule pour les clients à ce stade. Le menu et la route `/admin` réagissent aux changements de rôle.
+
+Les tests sur émulateur couvrent le refus d'accès pour un visiteur et un joueur, l'accès du compte autorisé, l'impossibilité de s'attribuer ou d'attribuer le rôle depuis un client et le retrait des droits. Le premier UID administrateur est à renseigner dans l'interface locale comme décrit dans le README.
+
+Commit proposé : `feat: protège l’accès à l’administration`.
