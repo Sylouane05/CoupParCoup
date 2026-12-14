@@ -1,0 +1,29 @@
+.btn:is(a) {
+  display: inline-block;
+  text-align: center;
+  text-decoration: none;
+}
+
+#preview-title {
+  margin-bottom: 1rem;
+}
+
+@media (max-width: 520px) {
+  #app {
+    padding: 12px;
+  }
+
+  .card {
+    padding: 16px;
+  }
+
+  #game-header {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    text-align: center;
+  }
+
+  .game-players {
+    text-align: center;
+  }
+}

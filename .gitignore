@@ -1,0 +1,7 @@
+node_modules/
+dist/
+/Coup-par-Coup-V2.zip
+*.local
+.env
+.env.*
+!.env.example

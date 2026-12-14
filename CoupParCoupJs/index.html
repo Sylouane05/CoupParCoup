@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Les 12 Coups de Midi - Coup par Coup</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- MENU PRINCIPAL -->
+    <section id="screen-menu" class="screen active">
+  <div class="card">
+    <h1>Coup par Coup</h1>
+    <h2>Menu principal</h2>
+
+    <div class="menu-buttons">
+      <button id="btn-menu-play" class="btn big primary">Jouer</button>
+      <button id="btn-menu-create-question" class="btn big secondary">Créer une question</button>
+      <button id="btn-menu-view-questions" class="btn big secondary">Voir / gérer les questions</button>
+      <button id="btn-menu-create-series" class="btn big secondary">Créer une série</button>
+      <button id="btn-menu-view-series" class="btn big secondary">Voir / gérer les séries</button>
+      <button id="btn-menu-import-export" class="btn big">Importer / Exporter (JSON)</button>
+    </div>
+  </div>
+</section>
+
+
+    <!-- ÉDITEUR DE QUESTION -->
+    <section id="screen-question-editor" class="screen">
+      <div class="card">
+        <h2 id="qe-title">Créer / Modifier une question</h2>
+        <div class="form-group">
+          <label for="qe-question">Question :</label>
+          <input type="text" id="qe-question" class="input-text" placeholder="Écris ici l'énoncé de la question">
+        </div>
+
+        <h3>Propositions (6 bonnes, 1 intrus)</h3>
+        <div id="qe-answers" class="answers-list">
+          <!-- 7 lignes générées par JS -->
+        </div>
+
+        <div class="hint">Choisis une seule proposition comme intrus.</div>
+
+        <div class="actions-row">
+          <button id="btn-qe-cancel" class="btn secondary">Annuler / Retour</button>
+          <button id="btn-qe-save" class="btn primary">Enregistrer la question</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- LISTE DES QUESTIONS -->
+    <section id="screen-questions-list" class="screen">
+      <div class="card">
+        <h2>Questions enregistrées</h2>
+        <div id="questions-list" class="list-container">
+          <!-- rempli par JS -->
+        </div>
+
+        <div class="series-add-panel">
+          <h3>Ajouter des questions à une série</h3>
+          <div class="inline-group">
+            <label for="ql-series-select">Série :</label>
+            <select id="ql-series-select" class="select">
+              <!-- options séries -->
+            </select>
+            <button id="btn-ql-add-to-series" class="btn primary small">
+              Ajouter les questions cochées
+            </button>
+          </div>
+          <div class="hint">Coche les questions ci-dessus puis choisis une série.</div>
+        </div>
+
+        <div class="actions-row">
+          <button id="btn-ql-back" class="btn secondary">Retour au menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- LISTE DES SÉRIES -->
+    <section id="screen-series-list" class="screen">
+      <div class="card">
+        <h2>Séries (thèmes)</h2>
+        <div id="series-list" class="list-container">
+          <!-- rempli par JS -->
+        </div>
+
+        <div class="actions-row">
+          <button id="btn-sl-create" class="btn primary">Créer une série</button>
+        </div>
+
+        <div class="actions-row">
+          <button id="btn-sl-back" class="btn secondary">Retour au menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ÉDITEUR DE SÉRIE -->
+    <section id="screen-series-editor" class="screen">
+      <div class="card">
+        <h2 id="se-title">Créer / Modifier une série</h2>
+
+        <div class="form-group">
+          <label for="se-name">Nom de la série (thème) :</label>
+          <input type="text" id="se-name" class="input-text" placeholder="Ex : La France, Dessins animés, Sport...">
+        </div>
+
+        <h3>Questions de la série</h3>
+        <div class="form-group">
+          <div class="hint">Coche les questions qui feront partie de cette série.</div>
+          <div id="se-questions" class="list-container">
+            <!-- cases à cocher générées par JS -->
+          </div>
+        </div>
+
+        <div class="actions-row">
+          <button id="btn-se-cancel" class="btn secondary">Annuler / Retour</button>
+          <button id="btn-se-save" class="btn primary">Enregistrer la série</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-import-export" class="screen">
+  <div class="card">
+    <h2>Importer / Exporter les données</h2>
+    <p class="hint">
+      Utilise cette page pour partager ou récupérer les questions et séries avec tes amis.
+      Le format est compatible avec ton JSON actuel (questions + series).
+    </p>
+
+    <div class="form-group">
+      <label>Exporter les données actuelles</label>
+      <button id="btn-export-json" class="btn primary">Exporter en JSON</button>
+      <p class="hint">Un fichier <code>coup_par_coup_data.json</code> sera téléchargé.</p>
+    </div>
+
+    <hr>
+
+    <div class="form-group">
+      <label for="json-file-input">Importer depuis un fichier JSON</label>
+      <input id="json-file-input" type="file" accept="application/json" />
+      <p class="hint">
+        Attention : les données importées vont remplacer toutes les questions et séries actuelles.
+      </p>
+      <button id="btn-import-json" class="btn secondary" style="margin-top:8px;">
+        Importer ce fichier
+      </button>
+    </div>
+
+    <div class="actions-row">
+      <button id="btn-import-back" class="btn secondary">Retour au menu</button>
+    </div>
+  </div>
+</section>
+
+
+    <section id="screen-pregame" class="screen">
+  <div class="card card-setup">
+    <h2>Préparation de la partie</h2>
+
+    <div class="field-group">
+      <label>Mode de jeu</label>
+      <div class="mode-row">
+        <label><input type="radio" name="pg-mode" value="classic" checked> Classique (1 série)</label>
+        <label><input type="radio" name="pg-mode" value="marathon"> Marathon (plusieurs séries)</label>
+        <label><input type="radio" name="pg-mode" value="sandbox"> Bac à sable (toutes séries mélangées)</label>
+      </div>
+    </div>
+
+    <div class="field-group" id="pg-series-classic-group">
+      <label for="pg-series-select">Choisir une série</label>
+      <select id="pg-series-select" class="select"></select>
+    </div>
+
+    <div class="field-group" id="pg-series-marathon-group" style="display:none;">
+      <label>Séries pour le marathon</label>
+      <div id="pg-marathon-series" class="series-checkboxes"></div>
+      <p class="hint">Choisis une ou plusieurs séries. Les questions seront mélangées.</p>
+    </div>
+
+    <div class="field-group">
+      <label>Nombre de joueurs</label>
+      <div class="players-row">
+        <label><input type="radio" name="pg-players-count" value="1" checked> 1</label>
+        <label><input type="radio" name="pg-players-count" value="2"> 2</label>
+        <label><input type="radio" name="pg-players-count" value="3"> 3</label>
+      </div>
+    </div>
+
+    <div class="field-group">
+      <label>Noms des joueurs</label>
+      <div class="players-row names">
+        <input class="pg-player-name input-text" placeholder="Joueur 1" />
+        <input class="pg-player-name input-text" placeholder="Joueur 2" />
+        <input class="pg-player-name input-text" placeholder="Joueur 3" />
+
+      </div>
+    </div>
+
+    <div class="actions-row">
+      <button id="btn-pg-back" class="btn secondary">Retour</button>
+      <button id="btn-pg-start" class="btn primary">Lancer la partie</button>
+    </div>
+  </div>
+</section>
+
+
+    <!-- ÉCRAN DE JEU -->
+   <section id="screen-game" class="screen">
+  <div class="card card-game">
+    <div id="game-header">
+      <div id="game-progress" class="game-progress"></div>
+      <div id="game-current-player" class="game-current-player"></div>
+      <div id="game-players" class="game-players"></div>
+    </div>
+
+    <div id="game-question-text" class="game-question-text"></div>
+    <div id="game-question-series" class="game-question-series"></div>
+
+    <div id="game-answers" class="game-answers"></div>
+
+    <div class="actions-row">
+      <button id="btn-game-back-menu" class="btn secondary">Retour</button>
+      <button id="btn-game-skip" class="btn primary">Passer la question</button>
+    </div>
+  </div>
+</section>
+
+        <!-- ÉCRAN FIN DE PARTIE -->
+    <section id="screen-game-over" class="screen">
+      <div class="card card-game">
+        <h2>Fin de la partie</h2>
+        <div id="game-over-message" class="hint" style="margin-bottom: 10px;"></div>
+        <div id="game-over-summary"></div>
+
+        <div class="actions-row">
+          <button id="btn-go-back-menu" class="btn secondary">Retour au menu</button>
+          <button id="btn-go-play-again" class="btn primary">Rejouer</button>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

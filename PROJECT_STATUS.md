@@ -1,0 +1,26 @@
+# État du projet
+
+## Étape 1 — Socle web
+
+La base V2 fournie dans l'archive a été intégrée à la racine `C:\CoupParCoup`. React Router gère l'accueil, l'aperçu statique du plateau et les chemins inconnus. La feuille historique est importée globalement et les ajustements de navigation et de petit écran sont isolés. Les trois fichiers de `CoupParCoupJs` ont été conservés à l'identique.
+
+Vérifications locales avec Node.js 24 : installation hors ligne, contrôle TypeScript et build réussis. Les serveurs de développement et d'aperçu de production ont renvoyé HTTP 200 pour l'accueil, l'aperçu, une route inconnue et le module d'entrée. Le SHA-256 du CSS correspond à celui du fichier d'origine. Le rendu visuel dans un navigateur reste à vérifier.
+
+## Référence V1
+
+- `index.html` contient le menu, les éditeurs et listes de questions et de séries, l’import/export, la préparation, le plateau et le classement.
+- `style.css` définit le dégradé radial, les cartes, les boutons en pilule, le vert des bonnes réponses, le rouge de l’intrus et le jaune du joueur actif.
+- `script.js` stocke les données dans `localStorage`. L’export contient deux tableaux, `questions` et `series`, avec des identifiants numériques. L’import V2 devra préserver `question`, `propositions`, `fun_fact`, `intrus_index` et `question_ids` et valider les références.
+- Les trois modes mélangent les questions dans la V1. Le marathon et le bac à sable dédupliquent les identifiants. Le score initial égale la taille de la partie, l’intrus retire un point et le tour avance après une sélection.
+- La navigation finale incrémente l’index avant de calculer `index + 1`. Le moteur V2 devra compter les questions réellement jouées et vérifier la borne finale, y compris pour une partie d’une seule question.
+
+## Suite
+
+1. Étape 2 — Configuration Firebase Spark, Authentication, Realtime Database, Hosting et Emulator Suite. Commencer localement avec des règles fermées.
+2. Étapes 3 à 7 — Authentification par pseudo avec e-mail technique, rôles protégés, administration et compatibilité JSON.
+3. Étapes 8 à 12 — Tableau de bord, invitations, lobby, jeu temps réel et classement.
+4. Étapes 13 et 14 — Tests multijoueurs et vérification des transitions et lectures autorisées par les règles RTDB. Documenter les limites observées sous Spark et poursuivre les ajustements ergonomiques.
+
+Commit proposé : `chore: intègre le socle Vite de Coup par Coup`.
+
+L'environnement a refusé la création de `.git`. Le dépôt local reste à initialiser depuis un terminal autorisé avec `git init -b main`.
