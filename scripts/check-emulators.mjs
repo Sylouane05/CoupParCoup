@@ -124,12 +124,13 @@ assert.equal((await databaseRequest(catalogPath, catalogWrite)).status, 200)
 assert.equal((await databaseRequest('seriesCatalog', { token: player.token })).status, 200)
 await expectDenied('seriesCatalog')
 
-const roomPath = 'rooms/-test_room_code_1234'
+const roomPath = 'rooms/K7ME4TQX'
 const memberPath = `${roomPath}/members/${player.uid}`
 const room = { hostUid: administrator.uid, seriesId: 'test-series', seriesName: 'Série de test', members: { [administrator.uid]: administrator.nickname } }
 const createRoom = { token: administrator.token, method: 'PUT', body: room }
 const joinRoom = { token: player.token, method: 'PUT', body: player.nickname }
 await expectDenied(memberPath, joinRoom)
+await expectDenied('rooms/K7ME4TQ0', createRoom)
 await expectDenied(roomPath, { ...createRoom, body: { ...room, seriesName: 'Autre série' } })
 await expectDenied(roomPath, { ...createRoom, body: { ...room, members: { ...room.members, [player.uid]: player.nickname } } })
 assert.equal((await databaseRequest(roomPath, createRoom)).status, 200)
@@ -153,7 +154,7 @@ assert.equal(revokedRole.status, 200)
 await expectDenied('admin', { token: administrator.token })
 await expectDenied(questionPath, saveQuestion)
 
-for (const path of ['/', '/apercu', '/inscription', '/connexion', '/compte', '/admin', '/parties', '/salon/-test_room_code_1234']) {
+for (const path of ['/', '/apercu', '/inscription', '/connexion', '/compte', '/admin', '/parties', '/salon/K7ME4TQX']) {
   const page = await fetch(`http://127.0.0.1:5000${path}`)
   assert.equal(page.status, 200)
   assert.match(await page.text(), /id="app"/)

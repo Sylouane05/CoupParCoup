@@ -57,6 +57,12 @@
   margin-inline-start: 8px;
 }
 
+.lobby-code {
+  font-family: ui-monospace, monospace;
+  letter-spacing: 0.14em;
+  text-align: center;
+}
+
 @media (max-width: 520px) {
   #app {
     padding: 12px;

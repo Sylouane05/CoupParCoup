@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { User } from 'firebase/auth'
-import { child, onValue, push, ref, remove, set } from 'firebase/database'
+import { child, onValue, ref, remove, set } from 'firebase/database'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { getFirebase } from '../../firebase/client'
 import { nicknameFromEmail } from '../auth/auth'
@@ -9,7 +9,25 @@ import { nicknameFromEmail } from '../auth/auth'
 const { database } = getFirebase()
 const catalogRef = ref(database, 'seriesCatalog')
 const roomsRef = ref(database, 'rooms')
-const codePattern = /^[-A-Za-z0-9_]{20}$/
+const codeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const shortCodePattern = /^[A-HJ-NP-Z2-9]{8}$/
+const legacyCodePattern = /^[-A-Za-z0-9_]{20}$/
+
+function createCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(8))
+  return Array.from(bytes, (byte) => codeAlphabet[byte % codeAlphabet.length]).join('')
+}
+
+function normalizeCode(input: string) {
+  const trimmed = input.trim()
+  if (legacyCodePattern.test(trimmed)) return trimmed
+  const shortCode = trimmed.toUpperCase().replace(/[\s-]/g, '')
+  return shortCodePattern.test(shortCode) ? shortCode : null
+}
+
+function displayCode(code: string) {
+  return shortCodePattern.test(code) ? `${code.slice(0, 4)}-${code.slice(4)}` : code
+}
 
 type CatalogEntry = { name: string; questionCount: number }
 type Room = {
@@ -39,17 +57,17 @@ export function Lobbies({ user }: { user: User }) {
     const selection = catalog?.find(([id]) => id === seriesId)
     if (!selection || pending) return
     const [selectedId, series] = selection
-    const target = push(roomsRef)
+    const roomCode = createCode()
     setPending(true)
     setError('')
     try {
-      await set(target, {
+      await set(child(roomsRef, roomCode), {
         hostUid: user.uid,
         seriesId: selectedId,
         seriesName: series.name,
         members: { [user.uid]: nicknameFromEmail(user.email) },
       } satisfies Room)
-      navigate(`/salon/${target.key}`)
+      navigate(`/salon/${roomCode}`)
     } catch {
       setError('Création impossible. Vérifie ta connexion et que la série est toujours disponible.')
     } finally {
@@ -59,10 +77,10 @@ export function Lobbies({ user }: { user: User }) {
 
   async function joinRoom(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const roomCode = code.trim()
+    const roomCode = normalizeCode(code)
     if (pending) return
-    if (!codePattern.test(roomCode)) {
-      setError('Copie le code complet du salon en respectant les majuscules.')
+    if (!roomCode) {
+      setError('Saisis le code du salon, par exemple K7ME-4TQX.')
       return
     }
     setPending(true)
@@ -101,7 +119,8 @@ export function Lobbies({ user }: { user: User }) {
       <form className="auth-form" onSubmit={joinRoom}>
         <h2>Rejoindre un salon</h2>
         <label>Code d’invitation
-          <input className="input-text" required value={code} disabled={pending} autoCapitalize="none"
+          <input className="input-text" required value={code} disabled={pending} autoCapitalize="characters"
+            placeholder="K7ME-4TQX"
             spellCheck={false} onChange={(event) => setCode(event.target.value)} />
         </label>
         <button type="submit" className="btn primary" disabled={pending}>Rejoindre</button>
@@ -119,7 +138,7 @@ export function LobbyRoom({ user }: { user: User }) {
   const [confirmClose, setConfirmClose] = useState(false)
   const [message, setMessage] = useState('')
   const navigate = useNavigate()
-  const validCode = codePattern.test(code)
+  const validCode = shortCodePattern.test(code) || legacyCodePattern.test(code)
 
   useEffect(() => {
     if (!validCode) return
@@ -141,7 +160,7 @@ export function LobbyRoom({ user }: { user: User }) {
 
   async function copyCode() {
     try {
-      await navigator.clipboard.writeText(code)
+      await navigator.clipboard.writeText(displayCode(code))
       setMessage('Code copié.')
     } catch {
       setMessage('Sélectionne le code pour le copier.')
@@ -157,7 +176,8 @@ export function LobbyRoom({ user }: { user: User }) {
         <Link className="btn secondary" to="/parties">Retour aux parties</Link>
       </> : room === undefined ? <p role="status">Chargement du salon.</p> : <>
         <h2>{room.seriesName}</h2>
-        <label>Code d’invitation <input className="input-text" readOnly value={code} /></label>
+        <label>Code d’invitation <input className="input-text lobby-code" readOnly value={displayCode(code)}
+          onFocus={(event) => event.currentTarget.select()} /></label>
         <button type="button" className="btn secondary" onClick={() => void copyCode()}>Copier le code</button>
         <h2>Joueurs</h2>
         <ul className="list-container admin-questions">
