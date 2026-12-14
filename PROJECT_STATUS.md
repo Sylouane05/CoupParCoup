@@ -16,7 +16,7 @@ Vérifications locales avec Node.js 24 : installation hors ligne, contrôle Type
 
 ## Suite
 
-1. Étapes 11 et 12 - Lancement depuis le salon, jeu temps réel et classement.
+1. Étapes 11 et 12 - Enchaînement des questions, scores et classement.
 2. L'import et l'export depuis l'administration sont reportés. Le jeu utilise les données déjà importées dans Firebase.
 3. Étapes 13 et 14 - Tests multijoueurs et vérification des transitions et lectures autorisées par les règles RTDB. Documenter les limites observées sous Spark et poursuivre les ajustements ergonomiques.
 
@@ -53,3 +53,7 @@ L'administration permet de créer, modifier et supprimer les séries. Les questi
 ## Salons multijoueurs
 
 Un joueur connecté peut créer un salon à partir d'une série non vide et inviter un autre joueur avec le code du salon. La liste des membres est synchronisée dans Realtime Database. Seul l'hôte peut fermer le salon. Le catalogue accessible aux joueurs contient les noms et compteurs des séries, et l'éditeur le met à jour avec la série dans la même opération.
+
+## Première manche synchronisée
+
+L'hôte lance la première question de la série lorsque deux joueurs sont présents. Les règles contrôlent l'ordre des tours et refusent les réponses déjà choisies ou déposées après la fin de la manche. Les textes des propositions sont lisibles par les joueurs connectés, et l'index de l'intrus reste réservé à l'administration. Évite de modifier la question en cours de manche, car le plateau et les règles s'appuient sur la question enregistrée.

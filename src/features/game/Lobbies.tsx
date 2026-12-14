@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { User } from 'firebase/auth'
-import { child, onValue, ref, remove, set } from 'firebase/database'
+import { child, get, onValue, ref, remove, set } from 'firebase/database'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { getFirebase } from '../../firebase/client'
 import { nicknameFromEmail } from '../auth/auth'
+import { LiveRound } from './LiveRound'
+import type { Round } from './LiveRound'
 
 const { database } = getFirebase()
 const catalogRef = ref(database, 'seriesCatalog')
@@ -35,6 +37,7 @@ type Room = {
   seriesId: string
   seriesName: string
   members: Record<string, string>
+  round?: Round
 }
 
 export function Lobbies({ user }: { user: User }) {
@@ -167,6 +170,26 @@ export function LobbyRoom({ user }: { user: User }) {
     }
   }
 
+  async function startRound() {
+    if (!room || room.hostUid !== user.uid || room.round || pending) return
+    const order = [user.uid, ...Object.keys(room.members).filter((uid) => uid !== user.uid)]
+    if (order.length < 2) return
+    setPending(true)
+    setMessage('')
+    try {
+      const questionId = (await get(ref(database, `admin/series/${room.seriesId}/question_ids/0`))).val()
+      if (typeof questionId !== 'string') {
+        setMessage('La série ne contient plus de question disponible.')
+        return
+      }
+      await set(child(roomsRef, `${code}/round`), { questionId, order, playerCount: order.length } satisfies Round)
+    } catch {
+      setMessage('Démarrage impossible. Vérifie que la série et les joueurs sont toujours disponibles.')
+    } finally {
+      setPending(false)
+    }
+  }
+
   const isHost = room?.hostUid === user.uid
   return (
     <section className="card">
@@ -175,6 +198,7 @@ export function LobbyRoom({ user }: { user: User }) {
         <p>Ce salon est fermé ou tu n’en fais pas partie.</p>
         <Link className="btn secondary" to="/parties">Retour aux parties</Link>
       </> : room === undefined ? <p role="status">Chargement du salon.</p> : <>
+        {room.round ? <LiveRound database={database} code={code} round={room.round} uid={user.uid} members={room.members} /> : <>
         <h2>{room.seriesName}</h2>
         <label>Code d’invitation <input className="input-text lobby-code" readOnly value={displayCode(code)}
           onFocus={(event) => event.currentTarget.select()} /></label>
@@ -185,12 +209,17 @@ export function LobbyRoom({ user }: { user: User }) {
             <li className="list-item" key={uid}>{nickname}{uid === room.hostUid && ' (hôte)'}</li>
           )}
         </ul>
+        {isHost && <button className="btn primary" disabled={pending || Object.keys(room.members).length < 2}
+          onClick={() => void startRound()}>Lancer la partie</button>}
+        {Object.keys(room.members).length < 2 && <p>En attente d’un deuxième joueur.</p>}
+        </>}
         {confirmClose && <p>Fermer ce salon déconnectera tous les joueurs du salon.</p>}
         <div className="menu-buttons">
+          {!isHost && room.round ? <Link className="btn secondary" to="/parties">Retour aux parties</Link> :
           <button type="button" className="btn secondary" disabled={pending} onClick={() => {
             if (isHost && !confirmClose) setConfirmClose(true)
             else void leave()
-          }}>{confirmClose ? 'Confirmer la fermeture' : isHost ? 'Fermer le salon' : 'Quitter le salon'}</button>
+          }}>{confirmClose ? 'Confirmer la fermeture' : isHost ? 'Fermer le salon' : 'Quitter le salon'}</button>}
           {confirmClose && <button type="button" className="btn secondary" disabled={pending}
             onClick={() => setConfirmClose(false)}>Annuler</button>}
         </div>

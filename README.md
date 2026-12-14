@@ -79,3 +79,5 @@ Dans **Administration → Séries**, nomme la série et ajoute ses questions dan
 Connecte-toi et ouvre **Jouer en ligne**. Choisis une série avec des questions, crée un salon et partage son code. Les autres joueurs connectés saisissent ce code dans **Rejoindre un salon**. La liste se met à jour à chaque arrivée ou départ. L'hôte ferme le salon depuis sa page.
 
 Pour tester avec deux comptes depuis la même machine, utilise deux profils de navigateur ou une fenêtre privée pour le deuxième compte. En local, crée au moins une série non vide dans l'administration pour alimenter le catalogue de l'émulateur. Le projet Spark contient le catalogue issu de la V1.
+
+Quand deux joueurs sont présents, l’hôte peut lancer la première question de la série. Chacun répond à son tour. La manche se termine dès que quelqu’un sélectionne l’intrus ou que les six bonnes réponses sont trouvées. Une fois la manche lancée, le salon conserve ses participants jusqu’à sa fermeture.
