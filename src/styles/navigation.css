@@ -71,6 +71,44 @@
   overflow-wrap: anywhere;
 }
 
+.game-player-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px 12px;
+}
+
+.game-player-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.game-player-marker {
+  display: inline-grid;
+  place-items: center;
+  align-self: center;
+  min-inline-size: 1.65rem;
+  min-block-size: 1.65rem;
+  padding-inline: 4px;
+  border: 1px solid #547297;
+  border-radius: 999px;
+  background: #192f4c;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.live-answer-row {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  column-gap: 0;
+}
+
+.live-answer-row > :not(:first-child) {
+  margin-inline-start: 6px;
+}
+
 @media (max-width: 520px) {
   #app {
     padding: 12px;
@@ -88,5 +126,9 @@
 
   .game-players {
     text-align: center;
+  }
+
+  .game-player-legend {
+    justify-content: center;
   }
 }

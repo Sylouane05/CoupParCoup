@@ -54,8 +54,9 @@ export function LiveRound({
   const moves = round.moves ?? []
   const turn = moves.length
   const lastOption = moves.at(-1)?.option
-  const activeUid = round.order[(startTurn + turn) % round.playerCount]
-  const picked = new Set(moves.map(({ option }) => option))
+  const playerIndexForTurn = (moveTurn: number) => (startTurn + moveTurn) % round.playerCount
+  const activeUid = round.order[playerIndexForTurn(turn)]
+  const picked = new Map(moves.map((move) => [move.option, playerIndexForTurn(move.turn)]))
   const finished = checkedTurn === turn && intruder !== undefined
 
   useEffect(() => {
@@ -142,21 +143,33 @@ export function LiveRound({
           {finished ? 'Manche terminée' : checkedTurn !== turn ? 'Réponse en cours de vérification'
             : activeUid === uid ? 'À toi de jouer' : `Au tour de ${members[activeUid]}`}
         </span>
-        <span className="game-players">{round.order.map((player) => members[player]).join(' · ')}</span>
+        <div className="game-players game-player-legend" role="group" aria-label="Repères des joueurs">
+          {round.order.map((player, index) => (
+            <span className="game-player-label" key={player}>
+              <span className="game-player-marker">{index + 1}</span> {members[player]}
+            </span>
+          ))}
+        </div>
       </div>
       <h2 className="game-question-text">{prompt.text}</h2>
       <div className="game-answers">
         {prompt.options.map((option, index) => {
+          const playerIndex = picked.get(index)
+          const chosenBy = playerIndex === undefined ? undefined : members[round.order[playerIndex]]
           const revealed = checkedTurn === turn
           const result = revealed && intruder === index ? 'intrus' : revealed && (finished || picked.has(index)) ? 'correct' : ''
           return (
             <div key={index}>
-              <div className="game-answer-row">
+              <div className="game-answer-row live-answer-row">
                 <button type="button" className={`game-answer-button ${result}`}
                   disabled={finished || activeUid !== uid || pending || checkedTurn !== turn || picked.has(index)}
                   onClick={() => void selectOption(index)}>
                   {option}{result === 'intrus' ? ' — intrus' : ''}
                 </button>
+                {playerIndex !== undefined && chosenBy && (
+                  <span className="game-player-marker" role="img"
+                    aria-label={`Choisie par ${chosenBy}`} title={`Choisie par ${chosenBy}`}>{playerIndex + 1}</span>
+                )}
                 {finished && facts[index] && <button type="button" className="game-funfact-button"
                   aria-label={`Anecdote sur « ${option} »`} aria-expanded={openFact === index}
                   aria-controls={`${factId}-${index}`}
