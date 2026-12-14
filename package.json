@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build",
     "build:firebase": "npm run typecheck && vite build --mode firebase --outDir dist-firebase",
+    "deploy:hosting": "npm run build:firebase && firebase deploy --only hosting --project coup-par-coup --config firebase.hosting.json",
     "preview": "vite preview",
     "emulators": "npm run build && firebase emulators:start --project demo-coup-par-coup --only auth,database,hosting",
     "test:emulators": "npm run build && firebase emulators:exec --project demo-coup-par-coup --only auth,database,hosting \"node scripts/check-emulators.mjs\""

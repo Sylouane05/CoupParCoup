@@ -56,6 +56,10 @@ Le navigateur utilise alors les comptes et les questions du projet Spark. Pour p
 
 `npm run dev` continue d'utiliser les émulateurs. `npm run build:firebase` génère le build en ligne dans `dist-firebase/`.
 
+### Publication sur Firebase Hosting
+
+Avec la configuration Web dans `.env.firebase.local` et une session Firebase CLI connectée au projet, lance `npm run deploy:hosting`. La commande compile la version connectée à Spark et publie le site du projet `coup-par-coup`. Elle utilise `firebase.hosting.json`, qui redirige les routes React vers `index.html`. Les règles Realtime Database se déploient séparément.
+
 ### Inscription et connexion
 
 Depuis l'accueil, choisir **Créer un compte** ou **Se connecter**. Le pseudo accepte 3 à 24 caractères après normalisation. Les espaces aux extrémités, la casse et les accents sont ignorés. Par exemple, `Éloi` et `eloi` désignent le même compte. Le pseudo normalisé est affiché dans **Mon compte**.

@@ -1,0 +1,9 @@
+{
+  "hosting": {
+    "site": "coup-par-coup",
+    "public": "dist-firebase",
+    "rewrites": [
+      { "source": "**", "destination": "/index.html" }
+    ]
+  }
+}
