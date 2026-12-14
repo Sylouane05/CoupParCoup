@@ -63,6 +63,14 @@
   text-align: center;
 }
 
+.game-funfact-text {
+  margin: 6px 0 0;
+  padding: 8px 12px;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 520px) {
   #app {
     padding: 12px;

@@ -2,6 +2,23 @@
   "rules": {
     ".read": false,
     ".write": false,
+    "roundReviews": {
+      "$uid": {
+        "$questionId": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.hasChildren(['room','index']) && newData.child('room').isString() && newData.child('room').val().matches(/^[-A-Za-z0-9_]{8,20}$/) && newData.child('index').isNumber() && newData.child('index').val() >= 0 && newData.child('index').val() % 1 === 0 && root.child('rooms').child(newData.child('room').val()).child('members').child($uid).exists() && (newData.child('index').val() === 0 ? root.child('rooms').child(newData.child('room').val()).child('round') : root.child('rooms').child(newData.child('room').val()).child('round').child('following').child('' + newData.child('index').val())).child('questionId').val() === $questionId && root.child('admin/questions').child($questionId).child('intrus_index').val() !== null && ((newData.child('index').val() === 0 ? root.child('rooms').child(newData.child('room').val()).child('round') : root.child('rooms').child(newData.child('room').val()).child('round').child('following').child('' + newData.child('index').val())).child('moves/5').exists() || (newData.child('index').val() === 0 ? root.child('rooms').child(newData.child('room').val()).child('round') : root.child('rooms').child(newData.child('room').val()).child('round').child('following').child('' + newData.child('index').val())).child('moves/0/option').val() === root.child('admin/questions').child($questionId).child('intrus_index').val() || (newData.child('index').val() === 0 ? root.child('rooms').child(newData.child('room').val()).child('round') : root.child('rooms').child(newData.child('room').val()).child('round').child('following').child('' + newData.child('index').val())).child('moves/1/option').val() === root.child('admin/questions').child($questionId).child('intrus_index').val() || (newData.child('index').val() === 0 ? root.child('rooms').child(newData.child('room').val()).child('round') : root.child('rooms').child(newData.child('room').val()).child('round').child('following').child('' + newData.child('index').val())).child('moves/2/option').val() === root.child('admin/questions').child($questionId).child('intrus_index').val() || (newData.child('index').val() === 0 ? root.child('rooms').child(newData.child('room').val()).child('round') : root.child('rooms').child(newData.child('room').val()).child('round').child('following').child('' + newData.child('index').val())).child('moves/3/option').val() === root.child('admin/questions').child($questionId).child('intrus_index').val() || (newData.child('index').val() === 0 ? root.child('rooms').child(newData.child('room').val()).child('round') : root.child('rooms').child(newData.child('room').val()).child('round').child('following').child('' + newData.child('index').val())).child('moves/4/option').val() === root.child('admin/questions').child($questionId).child('intrus_index').val() || (newData.child('index').val() === 0 ? root.child('rooms').child(newData.child('room').val()).child('round') : root.child('rooms').child(newData.child('room').val()).child('round').child('following').child('' + newData.child('index').val())).child('moves/5/option').val() === root.child('admin/questions').child($questionId).child('intrus_index').val())",
+          "room": {
+            ".validate": true
+          },
+          "index": {
+            ".validate": true
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
     "seriesCatalog": {
       ".read": "auth != null",
       "$id": {
@@ -172,6 +189,7 @@
                 ".validate": "newData.isString() && newData.val().matches(/[^ ]/)"
               },
               "fun_fact": {
+                ".read": "auth != null && root.child('roundReviews').child(auth.uid).child($id).exists() && root.child('rooms').child(root.child('roundReviews').child(auth.uid).child($id).child('room').val()).child('members').child(auth.uid).exists()",
                 ".validate": "newData.isString()"
               },
               "$other": { ".validate": false }

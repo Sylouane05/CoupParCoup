@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { child, get, ref, set } from 'firebase/database'
 import type { Database } from 'firebase/database'
 
@@ -46,12 +46,42 @@ export function LiveRound({
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
   const [retry, setRetry] = useState(0)
+  const [facts, setFacts] = useState<string[]>([])
+  const [openFact, setOpenFact] = useState<number>()
+  const [factsError, setFactsError] = useState(false)
+  const [factsRetry, setFactsRetry] = useState(0)
+  const factId = useId()
   const moves = round.moves ?? []
   const turn = moves.length
   const lastOption = moves.at(-1)?.option
   const activeUid = round.order[(startTurn + turn) % round.playerCount]
   const picked = new Set(moves.map(({ option }) => option))
   const finished = checkedTurn === turn && intruder !== undefined
+
+  useEffect(() => {
+    if (!finished) return
+    let active = true
+    const review = ref(database, `roundReviews/${uid}/${round.questionId}`)
+    const question = ref(database, `admin/questions/${round.questionId}`)
+
+    async function loadFacts() {
+      try {
+        await set(review, { room: code, index: questionNumber - 1 })
+        if (!active) return
+        const snapshots = await Promise.all(Array.from({ length: 7 }, (_, index) =>
+          get(child(question, `propositions/${index}/fun_fact`))))
+        if (active) {
+          setFacts(snapshots.map((snapshot) => String(snapshot.val() ?? '').trim()))
+          setFactsError(false)
+        }
+      } catch {
+        if (active) setFactsError(true)
+      }
+    }
+
+    void loadFacts()
+    return () => { active = false }
+  }, [finished, database, uid, code, questionNumber, round.questionId, factsRetry])
 
   useEffect(() => {
     let active = true
@@ -120,16 +150,29 @@ export function LiveRound({
           const revealed = checkedTurn === turn
           const result = revealed && intruder === index ? 'intrus' : revealed && (finished || picked.has(index)) ? 'correct' : ''
           return (
-            <div className="game-answer-row" key={index}>
-              <button type="button" className={`game-answer-button ${result}`}
-                disabled={finished || activeUid !== uid || pending || checkedTurn !== turn || picked.has(index)}
-                onClick={() => void selectOption(index)}>
-                {option}{result === 'intrus' ? ' — intrus' : ''}
-              </button>
+            <div key={index}>
+              <div className="game-answer-row">
+                <button type="button" className={`game-answer-button ${result}`}
+                  disabled={finished || activeUid !== uid || pending || checkedTurn !== turn || picked.has(index)}
+                  onClick={() => void selectOption(index)}>
+                  {option}{result === 'intrus' ? ' — intrus' : ''}
+                </button>
+                {finished && facts[index] && <button type="button" className="game-funfact-button"
+                  aria-label={`Anecdote sur « ${option} »`} aria-expanded={openFact === index}
+                  aria-controls={`${factId}-${index}`}
+                  onClick={() => setOpenFact((current) => current === index ? undefined : index)}>?</button>}
+              </div>
+              {finished && facts[index] && <p className="game-funfact-text" id={`${factId}-${index}`}
+                hidden={openFact !== index}>{facts[index]}</p>}
             </div>
           )
         })}
       </div>
+      {finished && factsError && <p role="status">Anecdotes indisponibles. <button className="btn secondary"
+        onClick={() => {
+          setFactsError(false)
+          setFactsRetry((attempt) => attempt + 1)
+        }}>Réessayer</button></p>}
       {message && <p role="alert">{message}</p>}
       {message && checkedTurn !== turn && <button className="btn secondary" onClick={() => {
         setMessage('')

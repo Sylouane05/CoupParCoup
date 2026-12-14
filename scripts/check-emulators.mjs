@@ -91,7 +91,7 @@ const question = {
   question: 'Quel est l’intrus ?',
   propositions: Array.from({ length: 7 }, (_, index) => ({
     text: `Proposition ${index + 1}`,
-    fun_fact: '',
+    fun_fact: index === 0 ? 'Une anecdote de test.' : '',
   })),
   intrus_index: 6,
 }
@@ -155,6 +155,9 @@ assert.equal((await databaseRequest(memberPath, joinRoom)).status, 200)
 assert.equal((await databaseRequest(`${questionPath}/question`, { token: player.token })).status, 200)
 await expectDenied(`${questionPath}/intrus_index`, { token: player.token })
 const roundPath = `${roomPath}/round`
+const reviewPath = `roundReviews/${player.uid}/test-question`
+const factPath = `${questionPath}/propositions/0/fun_fact`
+const review = { method: 'PUT', token: player.token, body: { room: 'K7ME4TQX', index: 0 } }
 const round = {
   questionId: 'test-question', order: [administrator.uid, player.uid], playerCount: 2,
   questionIds: ['test-question', 'next-question'], questionCount: 2,
@@ -163,6 +166,8 @@ const startRound = { method: 'PUT', token: administrator.token, body: round }
 await expectDenied(roundPath, { ...startRound, token: player.token })
 await expectDenied(roundPath, { ...startRound, body: { ...round, questionId: 'invalid' } })
 assert.equal((await databaseRequest(roundPath, startRound)).status, 200)
+await expectDenied(reviewPath, review)
+await expectDenied(factPath, { token: player.token })
 await expectDenied(roundPath, startRound)
 const hitPath = 'roundIntruderHits/K7ME4TQX'
 const play = (turn, option, token) => ({ method: 'PUT', token, body: { turn, option } })
@@ -179,6 +184,10 @@ await expectDenied(hitPath, { token: player.token })
 await expectDenied(`${roundPath}/moves/1`, play(1, 0, player.token))
 assert.equal((await databaseRequest(`${roundPath}/moves/1`, play(1, 1, player.token))).status, 200)
 assert.equal((await databaseRequest(`${roundPath}/moves/2`, play(2, 6, administrator.token))).status, 200)
+assert.equal((await databaseRequest(reviewPath, review)).status, 200)
+assert.equal(await (await databaseRequest(factPath, { token: player.token })).json(), 'Une anecdote de test.')
+await expectDenied(factPath)
+await expectDenied(`roundReviews/${administrator.uid}/test-question`, review)
 assert.equal((await databaseRequest(hitPath, { token: player.token })).status, 200)
 await expectDenied(hitPath)
 await expectDenied(`${roundPath}/moves/3`, play(3, 2, player.token))
@@ -187,12 +196,20 @@ await expectDenied(nextPath, { ...advance, body: { ...advance.body, startTurn: 0
 assert.equal((await databaseRequest(nextPath, advance)).status, 200)
 await expectDenied(`${nextPath}/moves/0`, play(0, 6, administrator.token))
 await expectDenied('followingIntruderHits/K7ME4TQX/1', { token: player.token })
-assert.equal((await databaseRequest(`${nextPath}/moves/0`, play(0, 6, player.token))).status, 200)
-assert.equal((await databaseRequest('followingIntruderHits/K7ME4TQX/1', { token: player.token })).status, 200)
+const nextReviewPath = `roundReviews/${player.uid}/next-question`
+const nextReview = { ...review, body: { ...review.body, index: 1 } }
+await expectDenied(nextReviewPath, nextReview)
+for (let turn = 0; turn < 6; turn += 1) {
+  const token = turn % 2 === 0 ? player.token : administrator.token
+  assert.equal((await databaseRequest(`${nextPath}/moves/${turn}`, play(turn, turn, token))).status, 200)
+}
+assert.equal((await databaseRequest(nextReviewPath, nextReview)).status, 200)
+await expectDenied('followingIntruderHits/K7ME4TQX/1', { token: player.token })
 await expectDenied(`${roundPath}/following/2`, {
   ...advance, body: { ...advance.body, index: 2, previousLastTurn: 0, startTurn: 0 },
 })
 assert.equal((await databaseRequest(roomPath, { method: 'DELETE', token: administrator.token })).status, 200)
+await expectDenied(factPath, { token: player.token })
 await expectDenied(memberPath, joinRoom)
 
 const revokedRole = await databaseRequest(adminRole, { method: 'DELETE', token: 'owner' })
