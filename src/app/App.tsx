@@ -23,6 +23,7 @@ export function App() {
       <Routes>
         <Route index element={
           <section className="card">
+            <img className="home-logo" src="/logo.png" alt="" width="96" height="96" />
             <h1>Coup par Coup</h1>
             <h2>Menu principal</h2>
             <div className="menu-buttons">

@@ -9,6 +9,11 @@
   margin: 24px auto 0;
 }
 
+.home-logo {
+  display: block;
+  margin: 0 auto 12px;
+}
+
 #preview-title {
   margin-bottom: 1rem;
 }
