@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { onAuthStateChanged } from 'firebase/auth'
 import type { User } from 'firebase/auth'
-import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 import { Account } from '../features/auth/Account'
 import { AuthForm } from '../features/auth/AuthForm'
 import { auth } from '../features/auth/auth'
@@ -9,12 +9,17 @@ import { AdminPage } from '../features/admin/AdminPage'
 import { useAdminRole } from '../features/admin/useAdminRole'
 import { GamePreview } from '../features/game/GamePreview'
 import { Lobbies, LobbyRoom } from '../features/game/Lobbies'
+import { invitationSearch, normalizeCode } from '../features/game/invitations'
 
 export function App() {
   const [user, setUser] = useState<User | null>()
   useEffect(() => onAuthStateChanged(auth, setUser), [])
   const adminRole = useAdminRole(user)
   const { pathname } = useLocation()
+  const [search] = useSearchParams()
+  const invitation = normalizeCode(search.get('salon') ?? '')
+  const invitationQuery = invitationSearch(invitation)
+  const afterAuth = invitation ? `/parties${invitationQuery}` : '/compte'
 
   const sessionLoading = <section className="card"><p role="status">Vérification de la session…</p></section>
 
@@ -40,13 +45,14 @@ export function App() {
         } />
         <Route path="/apercu" element={<GamePreview />} />
         <Route path="/parties" element={user === undefined ? sessionLoading : user
-          ? <Lobbies user={user} /> : <Navigate to="/connexion" replace />} />
+          ? <Lobbies key={invitation} user={user} invitation={invitation} />
+          : <Navigate to={`/connexion${invitationQuery}`} replace />} />
         <Route path="/salon/:code" element={user === undefined ? sessionLoading : user
           ? <LobbyRoom key={pathname} user={user} /> : <Navigate to="/connexion" replace />} />
         <Route path="/connexion" element={user === undefined ? sessionLoading : user
-          ? <Navigate to="/compte" replace /> : <AuthForm key="login" mode="login" />} />
+          ? <Navigate to={afterAuth} replace /> : <AuthForm key="login" mode="login" invitationQuery={invitationQuery} />} />
         <Route path="/inscription" element={user === undefined ? sessionLoading : user
-          ? <Navigate to="/compte" replace /> : <AuthForm key="register" mode="register" />} />
+          ? <Navigate to={afterAuth} replace /> : <AuthForm key="register" mode="register" invitationQuery={invitationQuery} />} />
         <Route path="/compte" element={user === undefined ? sessionLoading : user
           ? <Account user={user} /> : <Navigate to="/connexion" replace />} />
         <Route path="/admin" element={

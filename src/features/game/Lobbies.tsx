@@ -13,28 +13,16 @@ import { modeLabels, prepareQuestions } from './modes'
 import type { GameMode } from './modes'
 import { isPresent, presenceTimeout, useRoomPresence } from './presence'
 import type { Presence } from './presence'
+import { displayCode, invitationSearch, normalizeCode } from './invitations'
 
 const { database } = getFirebase()
 const catalogRef = ref(database, 'seriesCatalog')
 const roomsRef = ref(database, 'rooms')
 const codeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-const shortCodePattern = /^[A-HJ-NP-Z2-9]{8}$/
-const legacyCodePattern = /^[-A-Za-z0-9_]{20}$/
 
 function createCode() {
   const bytes = crypto.getRandomValues(new Uint8Array(8))
   return Array.from(bytes, (byte) => codeAlphabet[byte % codeAlphabet.length]).join('')
-}
-
-function normalizeCode(input: string) {
-  const trimmed = input.trim()
-  if (legacyCodePattern.test(trimmed)) return trimmed
-  const shortCode = trimmed.toUpperCase().replace(/[\s-]/g, '')
-  return shortCodePattern.test(shortCode) ? shortCode : null
-}
-
-function displayCode(code: string) {
-  return shortCodePattern.test(code) ? `${code.slice(0, 4)}-${code.slice(4)}` : code
 }
 
 type CatalogEntry = { name: string; questionCount: number }
@@ -50,12 +38,12 @@ type Room = {
   round?: Round | Match
 }
 
-export function Lobbies({ user }: { user: User }) {
+export function Lobbies({ user, invitation }: { user: User; invitation: string | null }) {
   const [catalog, setCatalog] = useState<[string, CatalogEntry][]>()
   const [seriesId, setSeriesId] = useState('')
   const [mode, setMode] = useState<GameMode>('classic')
   const [marathon, setMarathon] = useState<string[]>([])
-  const [code, setCode] = useState('')
+  const [code, setCode] = useState(invitation ? displayCode(invitation) : '')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [catalogError, setCatalogError] = useState(false)
@@ -117,7 +105,7 @@ export function Lobbies({ user }: { user: User }) {
   return (
     <section className="card">
       <h1>Parties multijoueurs</h1>
-      <form className="auth-form" onSubmit={createRoom}>
+      {!invitation && <form className="auth-form" onSubmit={createRoom}>
         <h2>Créer un salon</h2>
         {catalogError ? <p role="alert">Impossible de charger les séries.</p>
           : !catalog ? <p role="status">Chargement des séries.</p>
@@ -151,7 +139,7 @@ export function Lobbies({ user }: { user: User }) {
             {mode === 'sandbox' && <p>Toutes les séries sont mélangées.</p>}
             <button type="submit" className="btn primary" disabled={pending || !selection.length}>Créer le salon</button>
           </>}
-      </form>
+      </form>}
       <form className="auth-form" onSubmit={joinRoom}>
         <h2>Rejoindre un salon</h2>
         <label>Code d’invitation
@@ -162,6 +150,7 @@ export function Lobbies({ user }: { user: User }) {
         <button type="submit" className="btn primary" disabled={pending}>Rejoindre</button>
       </form>
       {error && <p role="alert">{error}</p>}
+      {invitation && <Link className="btn secondary" to="/parties">Créer un autre salon</Link>}
       <div className="menu-buttons"><Link className="btn secondary" to="/">Retour au menu</Link></div>
     </section>
   )
@@ -173,8 +162,10 @@ export function LobbyRoom({ user }: { user: User }) {
   const [pending, setPending] = useState(false)
   const [confirmClose, setConfirmClose] = useState(false)
   const [message, setMessage] = useState('')
+  const [showInvitation, setShowInvitation] = useState(false)
   const navigate = useNavigate()
-  const validCode = shortCodePattern.test(code) || legacyCodePattern.test(code)
+  const validCode = normalizeCode(code) === code
+  const inviteUrl = new URL(`/parties${invitationSearch(code)}`, window.location.origin).href
   const now = useRoomPresence(database, code, user.uid, Boolean(room?.members[user.uid]))
   const presence = room?.presence ?? {}
   const hostDisconnected = Boolean(room && (presence[room.hostUid] ?? room.createdAt ?? now) <= now - presenceTimeout)
@@ -203,6 +194,16 @@ export function LobbyRoom({ user }: { user: User }) {
       setMessage('Code copié.')
     } catch {
       setMessage('Sélectionne le code pour le copier.')
+    }
+  }
+
+  async function copyInvitation() {
+    try {
+      await navigator.clipboard.writeText(inviteUrl)
+      setMessage('Lien d’invitation copié.')
+    } catch {
+      setShowInvitation(true)
+      setMessage('Sélectionne le lien pour le copier.')
     }
   }
 
@@ -268,6 +269,10 @@ export function LobbyRoom({ user }: { user: User }) {
         <label>Code d’invitation <input className="input-text lobby-code" readOnly value={displayCode(code)}
           onFocus={(event) => event.currentTarget.select()} /></label>
         <button type="button" className="btn secondary" onClick={() => void copyCode()}>Copier le code</button>
+        <button type="button" className="btn primary" onClick={() => void copyInvitation()}>Copier le lien d’invitation</button>
+        {showInvitation && <label>Lien d’invitation
+          <input className="input-text" readOnly value={inviteUrl} onFocus={(event) => event.currentTarget.select()} />
+        </label>}
         <h2>Joueurs</h2>
         <ul className="list-container admin-questions">
           {Object.entries(room.members).map(([uid, nickname]) =>

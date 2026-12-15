@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { authErrorMessage, logIn, register } from './auth'
 
-export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
+export function AuthForm({ mode, invitationQuery }: { mode: 'login' | 'register'; invitationQuery: string }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const registering = mode === 'register'
@@ -31,6 +31,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   return (
     <section className="card">
       <h1>{title}</h1>
+      {invitationQuery && <p>Connecte-toi ou crée un compte pour rejoindre le salon.</p>}
       <form className="auth-form" onSubmit={submit} aria-busy={pending}>
         <div className="form-group">
           <label htmlFor="nickname">Pseudo</label>
@@ -52,8 +53,8 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
             {pending ? 'Patiente…' : registering ? 'Créer mon compte' : 'Se connecter'}
           </button>
           {registering
-            ? <Link className="btn big secondary" to="/connexion">J’ai déjà un compte</Link>
-            : <Link className="btn big secondary" to="/inscription">Créer un compte</Link>}
+            ? <Link className="btn big secondary" to={`/connexion${invitationQuery}`}>J’ai déjà un compte</Link>
+            : <Link className="btn big secondary" to={`/inscription${invitationQuery}`}>Créer un compte</Link>}
           <Link className="btn big secondary" to="/">Retour au menu</Link>
         </div>
       </form>
