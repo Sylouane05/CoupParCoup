@@ -1,3 +1,23 @@
+html {
+  min-height: 100%;
+  background: #000814 radial-gradient(circle at top, #1f6feb 0, #001133 60%, #000814 100%);
+  overscroll-behavior: none;
+  overflow-x: clip;
+}
+
+body {
+  background: transparent;
+  overflow-x: clip;
+}
+
+#app {
+  min-height: 100svh;
+}
+
+.card {
+  overflow-wrap: anywhere;
+}
+
 .btn:is(a) {
   display: inline-block;
   text-align: center;
