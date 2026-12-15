@@ -80,6 +80,8 @@ Dans **Administration → Séries**, nomme la série et ajoute ses questions dan
 
 ## Salons multijoueurs
 
+Le mode **Classique** mélange les questions d'une série. Le **Marathon** mélange les questions des séries sélectionnées. Le **Bac à sable** mélange les questions de toutes les séries non vides. Une question présente dans plusieurs séries n'apparaît qu'une fois par partie. Le tirage est partagé par tout le salon.
+
 Connecte-toi et ouvre **Jouer en ligne**. Choisis une série avec des questions, crée un salon et partage son code. Les autres joueurs connectés saisissent ce code dans **Rejoindre un salon**. La liste se met à jour à chaque arrivée ou départ. L'hôte ferme le salon depuis sa page.
 
 Pour tester avec deux comptes depuis la même machine, utilise deux profils de navigateur ou une fenêtre privée pour le deuxième compte. En local, crée au moins une série non vide dans l'administration pour alimenter le catalogue de l'émulateur. Le projet Spark contient le catalogue issu de la V1.

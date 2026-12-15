@@ -8,6 +8,7 @@ type FollowingRound = { index: number; previousLastTurn: number; questionId: str
 export type Match = Round & {
   questionIds: string[]
   questionCount: number
+  sources?: Record<string, { seriesId: string; position: number; slot: number }>
   following?: Record<number, FollowingRound>
 }
 

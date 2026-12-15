@@ -13,9 +13,7 @@
           "index": {
             ".validate": true
           },
-          "$other": {
-            ".validate": false
-          }
+          "$other": { ".validate": false }
         }
       }
     },
@@ -49,7 +47,7 @@
       "$code": {
         ".read": "auth != null && data.child('members').child(auth.uid).exists()",
         ".write": "auth != null && ((!data.exists() && newData.exists() && $code.matches(/^[A-HJ-NP-Z2-9]{8}$/) && newData.child('hostUid').val() === auth.uid) || (data.child('hostUid').val() === auth.uid && !newData.exists()))",
-        ".validate": "newData.hasChildren(['hostUid', 'seriesId', 'seriesName', 'members']) && newData.child('hostUid').isString() && newData.child('members').child(newData.child('hostUid').val()).exists()",
+        ".validate": "newData.hasChildren(['hostUid', 'seriesId', 'seriesName', 'members']) && newData.child('hostUid').isString() && newData.child('members').child(newData.child('hostUid').val()).exists() && (newData.child('mode').val() === 'marathon' ? newData.child('selectedSeries').child(newData.child('seriesId').val()).val() === true : !newData.hasChild('selectedSeries'))",
         "hostUid": {
           ".validate": "newData.val() === auth.uid"
         },
@@ -61,17 +59,17 @@
         },
         "round": {
           ".write": "auth != null && !data.exists() && newData.exists() && root.child('rooms').child($code).child('hostUid').val() === auth.uid",
-          ".validate": "data.exists() || (root.child('rooms').child($code).exists() && newData.hasChildren(['questionId', 'order', 'playerCount']) && !newData.hasChild('moves') && !newData.hasChild('following') && newData.hasChild('questionIds') === newData.hasChild('questionCount') && newData.child('order/0').val() === auth.uid && newData.child('order/1').val() !== auth.uid && newData.child('order').child('' + (newData.child('playerCount').val() - 1)).exists())",
+          ".validate": "data.exists() || (root.child('rooms').child($code).exists() && newData.hasChildren(['questionId', 'order', 'playerCount']) && (root.child('rooms').child($code).child('mode').val() === null ? !newData.hasChild('sources') : newData.hasChildren(['questionIds','questionCount','sources'])) && !newData.hasChild('moves') && !newData.hasChild('following') && newData.hasChild('questionIds') === newData.hasChild('questionCount') && newData.child('order/0').val() === auth.uid && newData.child('order/1').val() !== auth.uid && newData.child('order').child('' + (newData.child('playerCount').val() - 1)).exists())",
           "questionId": {
-            ".validate": "newData.isString() && newData.val() === root.child('admin/series').child(root.child('rooms').child($code).child('seriesId').val()).child('question_ids/0').val() && root.child('admin/questions').child(newData.val()).exists()"
+            ".validate": "newData.isString() && (root.child('rooms').child($code).child('mode').val() === null ? newData.val() === root.child('admin/series').child(root.child('rooms').child($code).child('seriesId').val()).child('question_ids/0').val() : newData.val() === newData.parent().child('questionIds/0').val()) && root.child('admin/questions').child(newData.val()).exists()"
           },
           "questionIds": {
             "$position": {
-              ".validate": "$position.matches(/^(0|[1-9][0-9]*)$/) && newData.isString() && newData.val() === root.child('admin/series').child(root.child('rooms/'+$code).child('seriesId').val()).child('question_ids').child($position).val() && root.child('admin/questions').child(newData.val()).exists()"
+              ".validate": "$position.matches(/^(0|[1-9][0-9]*)$/) && newData.isString() && (root.child('rooms').child($code).child('mode').val() === null ? newData.val() === root.child('admin/series').child(root.child('rooms/'+$code).child('seriesId').val()).child('question_ids').child($position).val() : newData.parent().parent().child('sources').child(newData.val()).exists() && $position === '' + newData.parent().parent().child('sources').child(newData.val()).child('slot').val()) && root.child('admin/questions').child(newData.val()).exists()"
             }
           },
           "questionCount": {
-            ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() === root.child('seriesCatalog').child(root.child('rooms/'+$code).child('seriesId').val()).child('questionCount').val() && newData.parent().child('questionIds').child('' + (newData.val() - 1)).exists()"
+            ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() % 1 === 0 && ((root.child('rooms').child($code).child('mode').val() === null || root.child('rooms').child($code).child('mode').val() === 'classic') ? newData.val() === root.child('seriesCatalog').child(root.child('rooms/'+$code).child('seriesId').val()).child('questionCount').val() : true) && newData.parent().child('questionIds').child('' + (newData.val() - 1)).exists()"
           },
           "following": {
             "$index": {
@@ -99,14 +97,10 @@
                   "option": {
                     ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 6 && newData.val() % 1 === 0"
                   },
-                  "$other": {
-                    ".validate": false
-                  }
+                  "$other": { ".validate": false }
                 }
               },
-              "$other": {
-                ".validate": false
-              }
+              "$other": { ".validate": false }
             }
           },
           "playerCount": {
@@ -127,13 +121,24 @@
               "option": {
                 ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 6 && newData.val() % 1 === 0"
               },
-              "$other": {
-                ".validate": false
-              }
+              "$other": { ".validate": false }
             }
           },
-          "$other": {
-            ".validate": false
+          "$other": { ".validate": false },
+          "sources": {
+            "$question": {
+              ".validate": "newData.hasChildren(['seriesId','position','slot']) && newData.child('seriesId').isString() && newData.child('seriesId').val().matches(/^[A-Za-z0-9_-]+$/) && root.child('seriesCatalog').child(newData.child('seriesId').val()).child('questionCount').val() > 0 && (root.child('rooms').child($code).child('mode').val() === 'sandbox' || (root.child('rooms').child($code).child('mode').val() === 'marathon' ? root.child('rooms').child($code).child('selectedSeries').child(newData.child('seriesId').val()).val() === true : newData.child('seriesId').val() === root.child('rooms').child($code).child('seriesId').val())) && root.child('admin/series').child(newData.child('seriesId').val()).child('question_ids').child('' + newData.child('position').val()).val() === $question && newData.parent().parent().child('questionIds').child('' + newData.child('slot').val()).val() === $question && newData.child('slot').val() < newData.parent().parent().child('questionCount').val()",
+              "seriesId": {
+                ".validate": "newData.isString()"
+              },
+              "position": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0"
+              },
+              "slot": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0"
+              },
+              "$other": { ".validate": false }
+            }
           }
         },
         "members": {
@@ -142,7 +147,15 @@
             ".validate": "$uid === auth.uid && newData.isString() && newData.val().matches(/^[a-z0-9_-]{3,24}$/) && auth.token.email === newData.val() + '@joueurs.coup-par-coup.invalid'"
           }
         },
-        "$other": { ".validate": false }
+        "$other": { ".validate": false },
+        "mode": {
+          ".validate": "newData.val() === 'classic' || newData.val() === 'marathon' || newData.val() === 'sandbox'"
+        },
+        "selectedSeries": {
+          "$series": {
+            ".validate": "newData.val() === true && root.child('seriesCatalog').child($series).child('questionCount').val() > 0"
+          }
+        }
       }
     },
     "adminUids": {

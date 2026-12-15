@@ -9,6 +9,8 @@ import { LiveRound } from './LiveRound'
 import type { Round } from './LiveRound'
 import { LiveMatch } from './LiveMatch'
 import type { Match } from './LiveMatch'
+import { modeLabels, prepareQuestions } from './modes'
+import type { GameMode } from './modes'
 
 const { database } = getFirebase()
 const catalogRef = ref(database, 'seriesCatalog')
@@ -38,6 +40,8 @@ type Room = {
   hostUid: string
   seriesId: string
   seriesName: string
+  mode?: GameMode
+  selectedSeries?: Record<string, true>
   members: Record<string, string>
   round?: Round | Match
 }
@@ -45,11 +49,15 @@ type Room = {
 export function Lobbies({ user }: { user: User }) {
   const [catalog, setCatalog] = useState<[string, CatalogEntry][]>()
   const [seriesId, setSeriesId] = useState('')
+  const [mode, setMode] = useState<GameMode>('classic')
+  const [marathon, setMarathon] = useState<string[]>([])
   const [code, setCode] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [catalogError, setCatalogError] = useState(false)
   const navigate = useNavigate()
+  const selection = catalog?.filter(([id]) =>
+    mode === 'sandbox' || (mode === 'marathon' ? marathon.includes(id) : id === seriesId)) ?? []
 
   useEffect(() => onValue(catalogRef, (snapshot) => {
     const entries: [string, CatalogEntry][] = Object.entries(snapshot.val() ?? {})
@@ -59,9 +67,8 @@ export function Lobbies({ user }: { user: User }) {
 
   async function createRoom(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const selection = catalog?.find(([id]) => id === seriesId)
-    if (!selection || pending) return
-    const [selectedId, series] = selection
+    if (!selection.length || pending) return
+    const [selectedId, series] = selection[0]
     const roomCode = createCode()
     setPending(true)
     setError('')
@@ -70,6 +77,8 @@ export function Lobbies({ user }: { user: User }) {
         hostUid: user.uid,
         seriesId: selectedId,
         seriesName: series.name,
+        mode,
+        ...(mode === 'marathon' && { selectedSeries: Object.fromEntries(selection.map(([id]) => [id, true as const])) }),
         members: { [user.uid]: nicknameFromEmail(user.email) },
       } satisfies Room)
       navigate(`/salon/${roomCode}`)
@@ -109,7 +118,13 @@ export function Lobbies({ user }: { user: User }) {
           : !catalog ? <p role="status">Chargement des séries.</p>
           : catalog.length === 0 ? <p>Aucune série avec des questions.</p>
           : <>
-            <label>Série
+            <label>Mode de jeu
+              <select className="input-text" value={mode} disabled={pending}
+                onChange={(event) => setMode(event.target.value as GameMode)}>
+                {Object.entries(modeLabels).map(([id, label]) => <option value={id} key={id}>{label}</option>)}
+              </select>
+            </label>
+            {mode === 'classic' && <label>Série
               <select className="input-text" required value={seriesId} disabled={pending}
                 onChange={(event) => setSeriesId(event.target.value)}>
                 <option value="">Choisir une série</option>
@@ -117,8 +132,19 @@ export function Lobbies({ user }: { user: User }) {
                   <option value={id} key={id}>{series.name} ({series.questionCount})</option>
                 )}
               </select>
-            </label>
-            <button type="submit" className="btn primary" disabled={pending || !seriesId}>Créer le salon</button>
+            </label>}
+            {mode === 'marathon' && <fieldset className="lobby-series">
+              <legend>Séries à mélanger</legend>
+              {catalog.map(([id, series]) => <label key={id}>
+                <input type="checkbox" checked={marathon.includes(id)} disabled={pending} onChange={(event) => {
+                  const checked = event.target.checked
+                  setMarathon((current) => checked ? [...current, id] : current.filter((value) => value !== id))
+                }} />
+                {' '}{series.name} ({series.questionCount})
+              </label>)}
+            </fieldset>}
+            {mode === 'sandbox' && <p>Toutes les séries sont mélangées.</p>}
+            <button type="submit" className="btn primary" disabled={pending || !selection.length}>Créer le salon</button>
           </>}
       </form>
       <form className="auth-form" onSubmit={joinRoom}>
@@ -179,13 +205,24 @@ export function LobbyRoom({ user }: { user: User }) {
     setPending(true)
     setMessage('')
     try {
-      const questionIds: unknown = (await get(ref(database, `admin/series/${room.seriesId}/question_ids`))).val()
-      if (!Array.isArray(questionIds) || !questionIds.length || questionIds.some((id) => typeof id !== 'string')) {
-        setMessage('La série ne contient plus de question disponible.')
-        return
-      }
+      const seriesIds = room.mode === 'sandbox'
+        ? Object.entries<CatalogEntry>((await get(catalogRef)).val() ?? {})
+          .filter(([, entry]) => entry.questionCount > 0).map(([id]) => id)
+        : room.mode === 'marathon' ? Object.keys(room.selectedSeries ?? {}) : [room.seriesId]
+      const series = await Promise.all(seriesIds.map(async (id): Promise<[string, string[]]> => {
+        const questions: unknown = (await get(ref(database, `admin/series/${id}/question_ids`))).val()
+        if (!Array.isArray(questions) || !questions.length || questions.some((question) => typeof question !== 'string')) {
+          throw new Error('Série indisponible')
+        }
+        return [id, questions]
+      }))
+      const { questionIds, sources } = room.mode
+        ? prepareQuestions(series)
+        : { questionIds: series[0]?.[1] ?? [], sources: undefined }
+      if (!questionIds.length) throw new Error('Aucune question')
       await set(child(roomsRef, `${code}/round`), {
         questionId: questionIds[0], questionIds, questionCount: questionIds.length, order, playerCount: order.length,
+        ...(sources && { sources }),
       } satisfies Match)
     } catch {
       setMessage('Démarrage impossible. Vérifie que la série et les joueurs sont toujours disponibles.')
@@ -205,7 +242,7 @@ export function LobbyRoom({ user }: { user: User }) {
         {room.round ? 'questionIds' in room.round
           ? <LiveMatch database={database} code={code} match={room.round} uid={user.uid} hostUid={room.hostUid} members={room.members} />
           : <LiveRound database={database} code={code} round={room.round} uid={user.uid} members={room.members} /> : <>
-        <h2>{room.seriesName}</h2>
+        <h2>{!room.mode || room.mode === 'classic' ? room.seriesName : modeLabels[room.mode]}</h2>
         <label>Code d’invitation <input className="input-text lobby-code" readOnly value={displayCode(code)}
           onFocus={(event) => event.currentTarget.select()} /></label>
         <button type="button" className="btn secondary" onClick={() => void copyCode()}>Copier le code</button>

@@ -212,6 +212,34 @@ assert.equal((await databaseRequest(roomPath, { method: 'DELETE', token: adminis
 await expectDenied(factPath, { token: player.token })
 await expectDenied(memberPath, joinRoom)
 
+const extraCatalogPath = 'seriesCatalog/extra-series'
+assert.equal((await databaseRequest(extraCatalogPath, { ...catalogWrite, body: { name: 'Autre série', questionCount: 1 } })).status, 200)
+assert.equal((await databaseRequest('admin/series/extra-series', {
+  ...saveSeries, body: { name: 'Autre série', question_ids: ['next-question'] },
+})).status, 200)
+const shuffled = {
+  ...round, questionId: 'next-question', questionIds: ['next-question', 'test-question'],
+  sources: {
+    'next-question': { seriesId: 'test-series', position: 1, slot: 0 },
+    'test-question': { seriesId: 'test-series', position: 0, slot: 1 },
+  },
+}
+for (const mode of ['classic', 'marathon', 'sandbox']) {
+  const body = { ...room, mode, ...(mode === 'marathon' && { selectedSeries: { 'test-series': true, 'extra-series': true } }) }
+  assert.equal((await databaseRequest(roomPath, { ...createRoom, body })).status, 200)
+  assert.equal((await databaseRequest(memberPath, joinRoom)).status, 200)
+  const sources = mode === 'classic' ? shuffled.sources : {
+    ...shuffled.sources, 'next-question': { seriesId: 'extra-series', position: 0, slot: 0 },
+  }
+  const start = { ...startRound, body: { ...shuffled, sources } }
+  await expectDenied(roundPath, { ...start, body: { ...start.body, questionIds: ['next-question', 'next-question'] } })
+  await expectDenied(roundPath, {
+    ...start, body: { ...start.body, sources: { ...sources, 'test-question': { seriesId: 'extra-series', position: 0, slot: 1 } } },
+  })
+  assert.equal((await databaseRequest(roundPath, start)).status, 200, mode)
+  assert.equal((await databaseRequest(roomPath, { method: 'DELETE', token: administrator.token })).status, 200)
+}
+
 const revokedRole = await databaseRequest(adminRole, { method: 'DELETE', token: 'owner' })
 assert.equal(revokedRole.status, 200)
 await expectDenied('admin', { token: administrator.token })
