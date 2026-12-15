@@ -3,11 +3,12 @@ import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { authErrorMessage, logIn, register } from './auth'
 
-export function AuthForm({ mode, invitationQuery }: { mode: 'login' | 'register'; invitationQuery: string }) {
+export function AuthForm({ mode, invitationQuery, solo }: { mode: 'login' | 'register'; invitationQuery: string; solo: boolean }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const registering = mode === 'register'
   const title = registering ? 'Créer un compte' : 'Connexion'
+  const continuation = invitationQuery || (solo ? '?solo=1' : '')
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -53,8 +54,8 @@ export function AuthForm({ mode, invitationQuery }: { mode: 'login' | 'register'
             {pending ? 'Patiente…' : registering ? 'Créer mon compte' : 'Se connecter'}
           </button>
           {registering
-            ? <Link className="btn big secondary" to={`/connexion${invitationQuery}`}>J’ai déjà un compte</Link>
-            : <Link className="btn big secondary" to={`/inscription${invitationQuery}`}>Créer un compte</Link>}
+            ? <Link className="btn big secondary" to={`/connexion${continuation}`}>J’ai déjà un compte</Link>
+            : <Link className="btn big secondary" to={`/inscription${continuation}`}>Créer un compte</Link>}
           <Link className="btn big secondary" to="/">Retour au menu</Link>
         </div>
       </form>

@@ -139,7 +139,7 @@
             }
           },
           "playerCount": {
-            ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() % 1 === 0"
+            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && (root.child('rooms').child($code).child('solo').val() === true ? newData.val() === 1 : newData.val() >= 2)"
           },
           "order": {
             "$position": {
@@ -207,7 +207,7 @@
         },
         "members": {
           "$uid": {
-            ".write": "auth != null && $uid === auth.uid && root.child('rooms').child($code).exists() && (root.child('rooms').child($code).child('round').exists() ? data.exists() && newData.exists() : newData.exists() || root.child('rooms').child($code).child('hostUid').val() !== auth.uid)",
+            ".write": "auth != null && $uid === auth.uid && root.child('rooms').child($code).exists() && (root.child('rooms').child($code).child('round').exists() ? data.exists() && newData.exists() : newData.exists() || root.child('rooms').child($code).child('hostUid').val() !== auth.uid) && (!(root.child('rooms').child($code).child('solo').val() === true) || root.child('rooms').child($code).child('hostUid').val() === $uid)",
             ".validate": "$uid === auth.uid && newData.isString() && newData.val().matches(/^[a-z0-9_-]{3,24}$/) && auth.token.email === newData.val() + '@joueurs.coup-par-coup.invalid'"
           }
         },
@@ -230,6 +230,9 @@
             ".write": "auth != null && auth.uid === $uid && root.child('rooms/'+$code).child('members').child($uid).exists()",
             ".validate": "auth != null && auth.uid === $uid && newData.isNumber() && newData.val() >= now - 3000 && newData.val() <= now"
           }
+        },
+        "solo": {
+          ".validate": "newData.val() === true"
         }
       }
     },

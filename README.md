@@ -80,6 +80,8 @@ Dans **Administration → Séries**, nomme la série et ajoute ses questions dan
 
 ## Salons multijoueurs
 
+Depuis l’accueil, **Jouer en solo** permet de choisir un mode et de lancer une partie privée avec son compte. Les séries, le score et les anecdotes suivent les mêmes règles qu’en multijoueur.
+
 Le mode **Classique** mélange les questions d'une série. Le **Marathon** mélange les questions des séries sélectionnées. Le **Bac à sable** mélange les questions de toutes les séries non vides. Une question présente dans plusieurs séries n'apparaît qu'une fois par partie. Le tirage est partagé par tout le salon.
 
 L'hôte peut passer une question en cours sans pénalité. Depuis le classement, **Rejouer** ramène tout le monde dans le même salon. Avant de relancer, l'hôte peut choisir **Modifier le mode ou les séries**. Le prochain lancement mélange à nouveau les questions selon ces réglages.

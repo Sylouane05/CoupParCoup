@@ -19,7 +19,8 @@ export function App() {
   const [search] = useSearchParams()
   const invitation = normalizeCode(search.get('salon') ?? '')
   const invitationQuery = invitationSearch(invitation)
-  const afterAuth = invitation ? `/parties${invitationQuery}` : '/compte'
+  const solo = search.get('solo') === '1'
+  const afterAuth = invitation ? `/parties${invitationQuery}` : solo ? '/solo' : '/compte'
 
   const sessionLoading = <section className="card"><p role="status">Vérification de la session…</p></section>
 
@@ -32,6 +33,7 @@ export function App() {
             <h1>Coup par Coup</h1>
             <h2>Menu principal</h2>
             <div className="menu-buttons">
+              <Link className="btn big primary" to="/solo">Jouer en solo</Link>
               {user && <Link className="btn big primary" to="/parties">Jouer en ligne</Link>}
               <Link className={`btn big ${user ? 'secondary' : 'primary'}`} to="/apercu">Aperçu du plateau</Link>
               {user && <Link className="btn big secondary" to="/compte">Mon compte</Link>}
@@ -44,15 +46,17 @@ export function App() {
           </section>
         } />
         <Route path="/apercu" element={<GamePreview />} />
+        <Route path="/solo" element={user === undefined ? sessionLoading : user
+          ? <Lobbies key="solo" user={user} invitation={null} solo /> : <Navigate to="/connexion?solo=1" replace />} />
         <Route path="/parties" element={user === undefined ? sessionLoading : user
           ? <Lobbies key={invitation} user={user} invitation={invitation} />
           : <Navigate to={`/connexion${invitationQuery}`} replace />} />
         <Route path="/salon/:code" element={user === undefined ? sessionLoading : user
           ? <LobbyRoom key={pathname} user={user} /> : <Navigate to="/connexion" replace />} />
         <Route path="/connexion" element={user === undefined ? sessionLoading : user
-          ? <Navigate to={afterAuth} replace /> : <AuthForm key="login" mode="login" invitationQuery={invitationQuery} />} />
+          ? <Navigate to={afterAuth} replace /> : <AuthForm key="login" mode="login" invitationQuery={invitationQuery} solo={solo} />} />
         <Route path="/inscription" element={user === undefined ? sessionLoading : user
-          ? <Navigate to={afterAuth} replace /> : <AuthForm key="register" mode="register" invitationQuery={invitationQuery} />} />
+          ? <Navigate to={afterAuth} replace /> : <AuthForm key="register" mode="register" invitationQuery={invitationQuery} solo={solo} />} />
         <Route path="/compte" element={user === undefined ? sessionLoading : user
           ? <Account user={user} /> : <Navigate to="/connexion" replace />} />
         <Route path="/admin" element={

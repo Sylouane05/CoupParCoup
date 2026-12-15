@@ -307,12 +307,30 @@ assert.equal((await databaseRequest(nextPath, {
 })).status, 200)
 assert.equal((await databaseRequest(roomPath, { method: 'DELETE', token: player.token })).status, 200)
 
+assert.equal((await databaseRequest(roomPath, { ...createRoom, body: { ...room, solo: true } })).status, 200)
+await expectDenied(memberPath, joinRoom)
+await expectDenied(roomPath, { token: player.token })
+const soloRound = { ...startRound.body, order: [administrator.uid], playerCount: 1, runId: 'ABCDEFGH' }
+assert.equal((await databaseRequest(roundPath, { ...startRound, body: soloRound })).status, 200)
+for (const [turn, option] of [[0, 0], [1, 6]]) {
+  const soloMove = {
+    ...play(turn, option, administrator.token),
+    body: { turn, option, runId: soloRound.runId, playerIndex: 0 },
+  }
+  assert.equal((await databaseRequest(`${roundPath}/moves/${turn}`, soloMove)).status, 200)
+}
+assert.equal((await databaseRequest(hitPath, { token: administrator.token })).status, 200)
+assert.equal((await databaseRequest(nextPath, {
+  ...advance, body: { index: 1, previousLastTurn: 1, questionId: 'next-question', startTurn: 0, runId: soloRound.runId },
+})).status, 200)
+assert.equal((await databaseRequest(roomPath, { method: 'DELETE', token: administrator.token })).status, 200)
+
 const revokedRole = await databaseRequest(adminRole, { method: 'DELETE', token: 'owner' })
 assert.equal(revokedRole.status, 200)
 await expectDenied('admin', { token: administrator.token })
 await expectDenied(questionPath, saveQuestion)
 
-for (const path of ['/', '/apercu', '/inscription', '/connexion', '/compte', '/admin', '/parties', '/salon/K7ME4TQX']) {
+for (const path of ['/', '/apercu', '/inscription', '/connexion', '/compte', '/admin', '/parties', '/solo', '/salon/K7ME4TQX']) {
   const page = await fetch(`http://127.0.0.1:5000${path}`)
   assert.equal(page.status, 200)
   assert.match(await page.text(), /id="app"/)

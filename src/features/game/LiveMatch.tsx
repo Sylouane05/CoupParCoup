@@ -42,7 +42,7 @@ export function LiveMatch({ database, code, uid, hostUid, members, match, presen
   const startTurn = currentRound?.startTurn ?? 0
   const activeIndex = playerAtTurn(activeRound, startTurn, moves.length)
   const activePlayer = match.order[activeIndex]
-  const activeAbsent = (presence[activePlayer] ?? createdAt) <= now - presenceTimeout
+  const activeAbsent = match.playerCount > 1 && (presence[activePlayer] ?? createdAt) <= now - presenceTimeout
   const replacement = Array.from({ length: match.playerCount - 1 }, (_, step) => (activeIndex + step + 1) % match.playerCount)
     .find((player) => isPresent(presence, match.order[player], now))
   const lastQuestion = index === match.questionCount - 1
