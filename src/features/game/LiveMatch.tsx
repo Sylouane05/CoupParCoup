@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ref, runTransaction, set } from 'firebase/database'
+import { get, ref, runTransaction, serverTimestamp, set, update } from 'firebase/database'
 import type { Database } from 'firebase/database'
 import { LiveRound, playerAtTurn, readIntruderHit } from './LiveRound'
 import type { Move, Round } from './LiveRound'
 import { isPresent, presenceTimeout } from './presence'
 import type { Presence } from './presence'
+import type { GameMode } from './modes'
 
 type FollowingRound = { index: number; previousLastTurn: number; questionId: string; startTurn: number; moves?: Move[]; skipped?: Round['skipped']; runId?: string; passes?: Round['passes'] }
 export type Match = Round & {
@@ -24,14 +25,20 @@ type Props = {
   presence: Presence
   now: number
   createdAt: number
+  mode: GameMode
+  seriesName: string
+  solo: boolean
+  onHistoryPending: (pending: boolean) => void
 }
 
-export function LiveMatch({ database, code, uid, hostUid, members, match, presence, now, createdAt }: Props) {
+export function LiveMatch({ database, code, uid, hostUid, members, match, presence, now, createdAt,
+  mode, seriesName, solo, onHistoryPending }: Props) {
   const [results, setResults] = useState<Record<number, boolean>>({})
   const [pending, setPending] = useState(false)
   const [actionError, setActionError] = useState('')
   const [resultsError, setResultsError] = useState(false)
   const [reloadResults, setReloadResults] = useState(0)
+  const [historyStatus, setHistoryStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const following = Object.values(match.following ?? {}).filter(Boolean)
   const currentRound = following.at(-1)
   const index = currentRound?.index ?? 0
@@ -120,6 +127,43 @@ export function LiveMatch({ database, code, uid, hostUid, members, match, presen
   const ranking = lastQuestion && complete
   if (ranking) scores.sort((left, right) => right.score - left.score || left.name.localeCompare(right.name))
 
+  const shouldArchive = ranking && uid === hostUid && Boolean(match.runId)
+  const historyPending = shouldArchive && !resultsError && (historyStatus === 'idle' || historyStatus === 'saving')
+
+  useEffect(() => {
+    onHistoryPending(historyPending)
+    return () => onHistoryPending(false)
+  }, [historyPending, onHistoryPending])
+
+  useEffect(() => {
+    const runId = match.runId
+    if (!shouldArchive || !scoresReady || resultsError || !runId || historyStatus !== 'idle') return
+    const id = `${code}_${runId}`
+    const ownEntry = ref(database, `matchHistory/${uid}/${id}`)
+    const entries = Object.fromEntries(scores.map(({ player, score }) => [
+      `matchHistory/${player}/${id}`,
+      { room: code, runId, playedAt: serverTimestamp(), solo, mode, seriesName, score, questionCount: match.questionCount },
+    ]))
+    setHistoryStatus('saving')
+    async function archive() {
+      try {
+        if (!(await get(ownEntry)).exists()) {
+          try {
+            await update(ref(database), entries)
+          } catch (error) {
+            // Another tab or a replacement host may already have saved the same match.
+            if (!(await get(ownEntry)).exists()) throw error
+          }
+        }
+        setHistoryStatus('saved')
+      } catch {
+        setHistoryStatus('error')
+      }
+    }
+    void archive()
+  }, [shouldArchive, scoresReady, scores, resultsError, match.runId, match.questionCount, historyStatus,
+    code, database, mode, seriesName, solo, uid])
+
   return (
     <>
       <LiveRound key={index} database={database} code={code} uid={uid} members={members}
@@ -150,7 +194,10 @@ export function LiveMatch({ database, code, uid, hostUid, members, match, presen
           </tr>)}
         </tbody>
       </table> : <p role="status">Chargement des scores.</p>)}
-      {ranking && scoresReady && uid === hostUid && <button className="btn primary" disabled={pending}
+      {shouldArchive && historyStatus === 'saving' && <p role="status">Enregistrement dans l’historique…</p>}
+      {shouldArchive && historyStatus === 'error' && <p role="alert">Impossible d’enregistrer la partie.{' '}
+        <button className="btn secondary" onClick={() => setHistoryStatus('idle')}>Réessayer</button></p>}
+      {ranking && scoresReady && uid === hostUid && <button className="btn primary" disabled={pending || historyPending}
         onClick={() => void updateMatch('replay')}>Rejouer</button>}
     </>
   )

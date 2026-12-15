@@ -224,6 +224,7 @@ export function LobbyRoom({ user }: { user: User }) {
   const [room, setRoom] = useState<Room | null>()
   const [pending, setPending] = useState(false)
   const [confirmClose, setConfirmClose] = useState(false)
+  const [historyPending, setHistoryPending] = useState(false)
   const [message, setMessage] = useState(state?.startFailed ? 'La partie n’a pas démarré. Tu peux réessayer.' : '')
   const [showInvitation, setShowInvitation] = useState(false)
   const [editingSettings, setEditingSettings] = useState(false)
@@ -315,7 +316,10 @@ export function LobbyRoom({ user }: { user: User }) {
       </> : room === undefined ? <p role="status">Chargement du salon.</p> : <>
         {room.round ? 'questionIds' in room.round
           ? <LiveMatch key={room.round.runId} database={database} code={code} match={room.round} uid={user.uid}
-            hostUid={room.hostUid} members={room.members} presence={presence} now={now} createdAt={room.createdAt ?? now} />
+            hostUid={room.hostUid} members={room.members} presence={presence} now={now} createdAt={room.createdAt ?? now}
+            mode={room.mode ?? 'classic'} solo={room.solo === true}
+            seriesName={(room.mode ?? 'classic') === 'classic' ? room.seriesName : ''}
+            onHistoryPending={setHistoryPending} />
           : <LiveRound database={database} code={code} round={room.round} uid={user.uid} members={room.members} /> : <>
         <h2>{!room.mode || room.mode === 'classic' ? room.seriesName : modeLabels[room.mode]}</h2>
         {!room.solo && <>
@@ -358,7 +362,7 @@ export function LobbyRoom({ user }: { user: User }) {
         {confirmClose && <p>{room.solo ? 'La partie en cours sera terminée.' : 'Fermer ce salon déconnectera tous les joueurs du salon.'}</p>}
         <div className="menu-buttons">
           {!isHost && room.round ? <Link className="btn secondary" to="/parties">Retour aux parties</Link> :
-          <button type="button" className="btn secondary" disabled={pending} onClick={() => {
+          <button type="button" className="btn secondary" disabled={pending || historyPending} onClick={() => {
             if (isHost && !confirmClose) setConfirmClose(true)
             else void leave()
           }}>{confirmClose ? 'Confirmer la fermeture' : room.solo ? 'Quitter la partie' : isHost ? 'Fermer le salon' : 'Quitter le salon'}</button>}

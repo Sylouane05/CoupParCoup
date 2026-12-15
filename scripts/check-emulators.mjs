@@ -239,6 +239,15 @@ for (const mode of ['classic', 'marathon', 'sandbox']) {
   assert.equal((await databaseRequest(roundPath, start)).status, 200, mode)
   const skipFirst = { method: 'PUT', token: administrator.token, body: 'ABCDEFGH' }
   const replay = { method: 'DELETE', token: administrator.token }
+  const historyId = `K7ME4TQX_${start.body.runId}`
+  const hostHistory = `matchHistory/${administrator.uid}/${historyId}`
+  const guestHistory = `matchHistory/${player.uid}/${historyId}`
+  const historyEntry = {
+    room: 'K7ME4TQX', runId: start.body.runId, playedAt: { '.sv': 'timestamp' },
+    solo: false, mode, seriesName: mode === 'classic' ? room.seriesName : '', score: 2, questionCount: 2,
+  }
+  const saveHistory = { method: 'PUT', token: administrator.token, body: historyEntry }
+  await expectDenied(hostHistory, saveHistory)
   await expectDenied(roundPath, replay)
   await expectDenied(`${roundPath}/skipped`, { ...skipFirst, token: player.token })
   await expectDenied(`${roundPath}/skipped`, { ...skipFirst, body: 'BCDEFGHJ' })
@@ -250,6 +259,16 @@ for (const mode of ['classic', 'marathon', 'sandbox']) {
     ...advance, body: { index: 1, previousLastTurn: -1, questionId: 'test-question', startTurn: 0, runId: 'ABCDEFGH' },
   })).status, 200)
   assert.equal((await databaseRequest(`${nextPath}/skipped`, skipFirst)).status, 200)
+  if (mode === 'classic') {
+    await expectDenied(guestHistory, { ...saveHistory, token: player.token })
+    await expectDenied(hostHistory, { ...saveHistory, body: { ...historyEntry, score: 3 } })
+    const saved = await databaseRequest('', {
+      method: 'PATCH', token: administrator.token, body: { [hostHistory]: historyEntry, [guestHistory]: historyEntry },
+    })
+    assert.equal(saved.status, 200, await saved.text())
+    await expectDenied(hostHistory, saveHistory)
+    await expectDenied(guestHistory, { token: administrator.token })
+  }
   await expectDenied(roundPath, { ...replay, token: player.token })
   assert.equal((await databaseRequest(roundPath, replay)).status, 200)
   const reopened = await (await databaseRequest(roomPath, { token: player.token })).json()
@@ -276,6 +295,14 @@ for (const mode of ['classic', 'marathon', 'sandbox']) {
     ...play(0, 0, administrator.token), body: { turn: 0, option: 0, runId: 'ABCDEFGH' },
   })
   assert.equal((await databaseRequest(roomPath, { method: 'DELETE', token: administrator.token })).status, 200)
+  if (mode === 'classic') {
+    const saved = await databaseRequest(guestHistory, { token: player.token })
+    assert.equal(saved.status, 200)
+    const entry = await saved.json()
+    assert.equal(typeof entry.playedAt, 'number')
+    assert.equal(entry.score, 2)
+    assert.equal(entry.seriesName, room.seriesName)
+  }
 }
 
 assert.equal((await databaseRequest(roomPath, {
@@ -310,7 +337,7 @@ assert.equal((await databaseRequest(roomPath, { method: 'DELETE', token: player.
 assert.equal((await databaseRequest(roomPath, { ...createRoom, body: { ...room, solo: true } })).status, 200)
 await expectDenied(memberPath, joinRoom)
 await expectDenied(roomPath, { token: player.token })
-const soloRound = { ...startRound.body, order: [administrator.uid], playerCount: 1, runId: 'ABCDEFGH' }
+const soloRound = { ...startRound.body, order: [administrator.uid], playerCount: 1, runId: 'CDEFGHJK' }
 assert.equal((await databaseRequest(roundPath, { ...startRound, body: soloRound })).status, 200)
 for (const [turn, option] of [[0, 0], [1, 6]]) {
   const soloMove = {
@@ -323,6 +350,16 @@ assert.equal((await databaseRequest(hitPath, { token: administrator.token })).st
 assert.equal((await databaseRequest(nextPath, {
   ...advance, body: { index: 1, previousLastTurn: 1, questionId: 'next-question', startTurn: 0, runId: soloRound.runId },
 })).status, 200)
+assert.equal((await databaseRequest(`${nextPath}/skipped`, {
+  method: 'PUT', token: administrator.token, body: soloRound.runId,
+})).status, 200)
+const savedSolo = await databaseRequest(`matchHistory/${administrator.uid}/K7ME4TQX_${soloRound.runId}`, {
+  method: 'PUT', token: administrator.token, body: {
+    room: 'K7ME4TQX', runId: soloRound.runId, playedAt: { '.sv': 'timestamp' },
+    solo: true, mode: 'classic', seriesName: room.seriesName, score: 1, questionCount: 2,
+  },
+})
+assert.equal(savedSolo.status, 200, await savedSolo.text())
 assert.equal((await databaseRequest(roomPath, { method: 'DELETE', token: administrator.token })).status, 200)
 
 const revokedRole = await databaseRequest(adminRole, { method: 'DELETE', token: 'owner' })

@@ -75,6 +75,16 @@ body {
   margin: 0 auto 12px;
 }
 
+.history-list .list-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.history-list .list-item > span {
+  flex: 1 1 14rem;
+}
+
 .lobby-series label {
   display: block;
   padding-block: 4px;
