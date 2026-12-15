@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { User } from 'firebase/auth'
-import { child, get, onValue, ref, remove, set } from 'firebase/database'
+import { child, get, onValue, ref, remove, serverTimestamp, set } from 'firebase/database'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { getFirebase } from '../../firebase/client'
 import { nicknameFromEmail } from '../auth/auth'
@@ -11,6 +11,8 @@ import { LiveMatch } from './LiveMatch'
 import type { Match } from './LiveMatch'
 import { modeLabels, prepareQuestions } from './modes'
 import type { GameMode } from './modes'
+import { isPresent, presenceTimeout, useRoomPresence } from './presence'
+import type { Presence } from './presence'
 
 const { database } = getFirebase()
 const catalogRef = ref(database, 'seriesCatalog')
@@ -43,6 +45,8 @@ type Room = {
   mode?: GameMode
   selectedSeries?: Record<string, true>
   members: Record<string, string>
+  createdAt?: number
+  presence?: Presence
   round?: Round | Match
 }
 
@@ -75,12 +79,13 @@ export function Lobbies({ user }: { user: User }) {
     try {
       await set(child(roomsRef, roomCode), {
         hostUid: user.uid,
+        createdAt: serverTimestamp(),
         seriesId: selectedId,
         seriesName: series.name,
         mode,
         ...(mode === 'marathon' && { selectedSeries: Object.fromEntries(selection.map(([id]) => [id, true as const])) }),
         members: { [user.uid]: nicknameFromEmail(user.email) },
-      } satisfies Room)
+      })
       navigate(`/salon/${roomCode}`)
     } catch {
       setError('Création impossible. Vérifie ta connexion et que la série est toujours disponible.')
@@ -170,6 +175,9 @@ export function LobbyRoom({ user }: { user: User }) {
   const [message, setMessage] = useState('')
   const navigate = useNavigate()
   const validCode = shortCodePattern.test(code) || legacyCodePattern.test(code)
+  const now = useRoomPresence(database, code, user.uid, Boolean(room?.members[user.uid]))
+  const presence = room?.presence ?? {}
+  const hostDisconnected = Boolean(room && (presence[room.hostUid] ?? room.createdAt ?? now) <= now - presenceTimeout)
 
   useEffect(() => {
     if (!validCode) return
@@ -195,6 +203,18 @@ export function LobbyRoom({ user }: { user: User }) {
       setMessage('Code copié.')
     } catch {
       setMessage('Sélectionne le code pour le copier.')
+    }
+  }
+
+  async function claimHost() {
+    setPending(true)
+    setMessage('')
+    try {
+      await set(child(roomsRef, `${code}/hostUid`), user.uid)
+    } catch {
+      setMessage('Le rôle d’hôte n’a pas pu être repris. Vérifie que le salon est toujours ouvert.')
+    } finally {
+      setPending(false)
     }
   }
 
@@ -241,7 +261,8 @@ export function LobbyRoom({ user }: { user: User }) {
         <Link className="btn secondary" to="/parties">Retour aux parties</Link>
       </> : room === undefined ? <p role="status">Chargement du salon.</p> : <>
         {room.round ? 'questionIds' in room.round
-          ? <LiveMatch key={room.round.runId} database={database} code={code} match={room.round} uid={user.uid} hostUid={room.hostUid} members={room.members} />
+          ? <LiveMatch key={room.round.runId} database={database} code={code} match={room.round} uid={user.uid}
+            hostUid={room.hostUid} members={room.members} presence={presence} now={now} createdAt={room.createdAt ?? now} />
           : <LiveRound database={database} code={code} round={room.round} uid={user.uid} members={room.members} /> : <>
         <h2>{!room.mode || room.mode === 'classic' ? room.seriesName : modeLabels[room.mode]}</h2>
         <label>Code d’invitation <input className="input-text lobby-code" readOnly value={displayCode(code)}
@@ -250,13 +271,17 @@ export function LobbyRoom({ user }: { user: User }) {
         <h2>Joueurs</h2>
         <ul className="list-container admin-questions">
           {Object.entries(room.members).map(([uid, nickname]) =>
-            <li className="list-item" key={uid}>{nickname}{uid === room.hostUid && ' (hôte)'}</li>
+            <li className="list-item" key={uid}>{nickname}{uid === room.hostUid && ' (hôte)'}
+              {isPresent(presence, uid, now) ? ' · En ligne'
+                : (presence[uid] ?? room.createdAt ?? now) <= now - presenceTimeout ? ' · Déconnecté' : ''}</li>
           )}
         </ul>
         {isHost && <button className="btn primary" disabled={pending || Object.keys(room.members).length < 2}
           onClick={() => void startRound()}>Lancer la partie</button>}
         {Object.keys(room.members).length < 2 && <p>En attente d’un deuxième joueur.</p>}
         </>}
+        {!isHost && hostDisconnected && isPresent(presence, user.uid, now) &&
+          <button className="btn primary" disabled={pending} onClick={() => void claimHost()}>Reprendre le rôle d’hôte</button>}
         {confirmClose && <p>Fermer ce salon déconnectera tous les joueurs du salon.</p>}
         <div className="menu-buttons">
           {!isHost && room.round ? <Link className="btn secondary" to="/parties">Retour aux parties</Link> :

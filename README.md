@@ -84,6 +84,8 @@ Le mode **Classique** mélange les questions d'une série. Le **Marathon** méla
 
 L'hôte peut passer une question en cours sans pénalité. Depuis le classement, **Rejouer** ramène tout le monde dans le même salon. Le prochain lancement mélange à nouveau les questions du mode choisi.
 
+Un joueur absent peut revenir avec le même compte et le même code. Après environ 45 secondes sans signal de présence, l'hôte peut passer le tour de ce joueur à un participant connecté. Quand l'hôte est absent, un participant connecté peut reprendre son rôle depuis le salon.
+
 Connecte-toi et ouvre **Jouer en ligne**. Choisis une série avec des questions, crée un salon et partage son code. Les autres joueurs connectés saisissent ce code dans **Rejoindre un salon**. La liste se met à jour à chaque arrivée ou départ. L'hôte ferme le salon depuis sa page.
 
 Pour tester avec deux comptes depuis la même machine, utilise deux profils de navigateur ou une fenêtre privée pour le deuxième compte. En local, crée au moins une série non vide dans l'administration pour alimenter le catalogue de l'émulateur. Le projet Spark contient le catalogue issu de la V1.

@@ -8,10 +8,16 @@ export type Round = {
   playerCount: number
   runId?: string
   skipped?: true | string
-  moves?: { turn: number; option: number; runId?: string }[]
+  moves?: { turn: number; option: number; runId?: string; playerIndex?: number }[]
+  passes?: Record<number, { turn: number; playerIndex: number; runId?: string }>
 }
 
 export type Move = NonNullable<Round['moves']>[number]
+
+export function playerAtTurn(round: Pick<Round, 'moves' | 'passes' | 'playerCount'>, startTurn: number, turn: number) {
+  const previous = round.moves?.[turn - 1]?.playerIndex
+  return round.passes?.[turn]?.playerIndex ?? ((previous === undefined ? startTurn + turn : previous + 1) % round.playerCount)
+}
 
 type Props = {
   database: Database
@@ -56,9 +62,9 @@ export function LiveRound({
   const moves = round.moves ?? []
   const turn = moves.length
   const lastOption = moves.at(-1)?.option
-  const playerIndexForTurn = (moveTurn: number) => (startTurn + moveTurn) % round.playerCount
-  const activeUid = round.order[playerIndexForTurn(turn)]
-  const picked = new Map(moves.map((move) => [move.option, playerIndexForTurn(move.turn)]))
+  const playerIndex = playerAtTurn(round, startTurn, turn)
+  const activeUid = round.order[playerIndex]
+  const picked = new Map(moves.map((move) => [move.option, move.playerIndex ?? playerAtTurn(round, startTurn, move.turn)]))
   const finished = checkedTurn === turn && intruder !== undefined
 
   useEffect(() => {
@@ -127,7 +133,7 @@ export function LiveRound({
     try {
       const roundPath = questionNumber === 1 ? 'round' : `round/following/${questionNumber - 1}`
       await set(ref(database, `rooms/${code}/${roundPath}/moves/${turn}`), {
-        turn, option, ...(round.runId && { runId: round.runId }),
+        turn, option, playerIndex, ...(round.runId && { runId: round.runId }),
       })
     } catch {
       setMessage('Réponse non enregistrée. Vérifie que le tour est toujours à toi.')

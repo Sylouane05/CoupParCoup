@@ -262,6 +262,35 @@ for (const mode of ['classic', 'marathon', 'sandbox']) {
   assert.equal((await databaseRequest(roomPath, { method: 'DELETE', token: administrator.token })).status, 200)
 }
 
+assert.equal((await databaseRequest(roomPath, {
+  ...createRoom, body: { ...room, createdAt: { '.sv': 'timestamp' } },
+})).status, 200)
+assert.equal((await databaseRequest(memberPath, joinRoom)).status, 200)
+const heartbeat = { method: 'PUT', body: { '.sv': 'timestamp' } }
+const hostPresence = `${roomPath}/presence/${administrator.uid}`
+const guestPresence = `${roomPath}/presence/${player.uid}`
+assert.equal((await databaseRequest(hostPresence, { ...heartbeat, token: administrator.token })).status, 200)
+assert.equal((await databaseRequest(guestPresence, { ...heartbeat, token: player.token })).status, 200)
+await expectDenied(hostPresence, { ...heartbeat, token: player.token })
+const claim = { method: 'PUT', body: player.uid, token: player.token }
+await expectDenied(`${roomPath}/hostUid`, claim)
+assert.equal((await databaseRequest(roundPath, startRound)).status, 200)
+const passPath = `${roundPath}/passes/0`
+const pass = { method: 'PUT', body: { turn: 0, playerIndex: 1 } }
+await expectDenied(passPath, { ...pass, token: administrator.token })
+assert.equal((await databaseRequest(hostPresence, { method: 'PUT', body: Date.now() - 60_000, token: 'owner' })).status, 200)
+assert.equal((await databaseRequest(`${roomPath}/hostUid`, claim)).status, 200)
+await expectDenied(passPath, { ...pass, token: administrator.token })
+assert.equal((await databaseRequest(passPath, { ...pass, token: player.token })).status, 200)
+await expectDenied(`${roundPath}/moves/0`, play(0, 6, administrator.token))
+assert.equal((await databaseRequest(`${roundPath}/moves/0`, {
+  ...play(0, 6, player.token), body: { turn: 0, option: 6, playerIndex: 1 },
+})).status, 200)
+assert.equal((await databaseRequest(nextPath, {
+  ...advance, token: player.token, body: { index: 1, previousLastTurn: 0, questionId: 'next-question', startTurn: 0 },
+})).status, 200)
+assert.equal((await databaseRequest(roomPath, { method: 'DELETE', token: player.token })).status, 200)
+
 const revokedRole = await databaseRequest(adminRole, { method: 'DELETE', token: 'owner' })
 assert.equal(revokedRole.status, 200)
 await expectDenied('admin', { token: administrator.token })

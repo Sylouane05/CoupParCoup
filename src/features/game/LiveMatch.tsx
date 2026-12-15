@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ref, runTransaction, set } from 'firebase/database'
 import type { Database } from 'firebase/database'
-import { LiveRound, readIntruderHit } from './LiveRound'
+import { LiveRound, playerAtTurn, readIntruderHit } from './LiveRound'
 import type { Move, Round } from './LiveRound'
+import { isPresent, presenceTimeout } from './presence'
+import type { Presence } from './presence'
 
-type FollowingRound = { index: number; previousLastTurn: number; questionId: string; startTurn: number; moves?: Move[]; skipped?: Round['skipped']; runId?: string }
+type FollowingRound = { index: number; previousLastTurn: number; questionId: string; startTurn: number; moves?: Move[]; skipped?: Round['skipped']; runId?: string; passes?: Round['passes'] }
 export type Match = Round & {
   questionIds: string[]
   questionCount: number
@@ -19,9 +21,12 @@ type Props = {
   hostUid: string
   members: Record<string, string>
   match: Match
+  presence: Presence
+  now: number
+  createdAt: number
 }
 
-export function LiveMatch({ database, code, uid, hostUid, members, match }: Props) {
+export function LiveMatch({ database, code, uid, hostUid, members, match, presence, now, createdAt }: Props) {
   const [results, setResults] = useState<Record<number, boolean>>({})
   const [pending, setPending] = useState(false)
   const [actionError, setActionError] = useState('')
@@ -33,6 +38,13 @@ export function LiveMatch({ database, code, uid, hostUid, members, match }: Prop
   const moves = currentRound ? currentRound.moves ?? [] : match.moves ?? []
   const skipped = currentRound ? currentRound.skipped : match.skipped
   const complete = Boolean(skipped) || Object.hasOwn(results, index)
+  const activeRound = currentRound ? { ...match, questionId: currentRound.questionId, moves, skipped, passes: currentRound.passes } : match
+  const startTurn = currentRound?.startTurn ?? 0
+  const activeIndex = playerAtTurn(activeRound, startTurn, moves.length)
+  const activePlayer = match.order[activeIndex]
+  const activeAbsent = (presence[activePlayer] ?? createdAt) <= now - presenceTimeout
+  const replacement = Array.from({ length: match.playerCount - 1 }, (_, step) => (activeIndex + step + 1) % match.playerCount)
+    .find((player) => isPresent(presence, match.order[player], now))
   const lastQuestion = index === match.questionCount - 1
   const recordResult = useCallback((hit: boolean) => {
     setResults((current) => Object.hasOwn(current, index) ? current : { ...current, [index]: hit })
@@ -51,15 +63,21 @@ export function LiveMatch({ database, code, uid, hostUid, members, match }: Prop
     return () => { active = false }
   }, [database, code, index, reloadResults])
 
-  async function updateMatch(action: 'skip' | 'advance' | 'replay') {
+  async function updateMatch(action: 'skip' | 'advance' | 'replay' | 'pass') {
     if (uid !== hostUid || pending) return
     setPending(true)
     setActionError('')
     const next = index + 1
     const roundPath = `rooms/${code}/round`
+    const currentPath = index === 0 ? roundPath : `${roundPath}/following/${index}`
     try {
+      if (action === 'pass') {
+        if (replacement !== undefined) await set(ref(database, `${currentPath}/passes/${moves.length}`), {
+          turn: moves.length, playerIndex: replacement, ...(match.runId && { runId: match.runId }),
+        })
+        return
+      }
       if (action === 'skip') {
-        const currentPath = index === 0 ? roundPath : `${roundPath}/following/${index}`
         await set(ref(database, `${currentPath}/skipped`), match.runId ?? true)
       }
       if (action === 'replay') {
@@ -72,7 +90,7 @@ export function LiveMatch({ database, code, uid, hostUid, members, match }: Prop
           index: next,
           previousLastTurn: moves.length - 1,
           questionId: match.questionIds[next],
-          startTurn: ((currentRound?.startTurn ?? 0) + moves.length) % match.playerCount,
+          startTurn: ((moves.at(-1)?.playerIndex ?? (startTurn + moves.length - 1)) + 1) % match.playerCount,
           ...(match.runId && { runId: match.runId }),
         } satisfies FollowingRound)
       }
@@ -89,7 +107,7 @@ export function LiveMatch({ database, code, uid, hostUid, members, match }: Prop
     const lastMove = round.moves?.at(-1)
     if (!results[roundIndex] || !lastMove) return
     const startTurn = 'startTurn' in round ? round.startTurn : 0
-    const player = match.order[(startTurn + lastMove.turn) % match.playerCount]
+    const player = match.order[lastMove.playerIndex ?? ((startTurn + lastMove.turn) % match.playerCount)]
     penalties.set(player, (penalties.get(player) ?? 0) + 1)
   })
   const scores = match.order.map((player) => ({
@@ -105,9 +123,12 @@ export function LiveMatch({ database, code, uid, hostUid, members, match }: Prop
   return (
     <>
       <LiveRound key={index} database={database} code={code} uid={uid} members={members}
-        round={currentRound ? { ...match, questionId: currentRound.questionId, moves: currentRound.moves, skipped } : match}
+        round={activeRound}
         questionNumber={index + 1} questionCount={match.questionCount} startTurn={currentRound?.startTurn}
         onComplete={recordResult} />
+      {!complete && activeAbsent && <p role="status">{members[activePlayer]} est déconnecté.</p>}
+      {!complete && activeAbsent && replacement !== undefined && uid === hostUid &&
+        <button className="btn secondary" disabled={pending} onClick={() => void updateMatch('pass')}>Passer son tour</button>}
       {!complete && uid === hostUid && <button className="btn secondary" disabled={pending}
         onClick={() => void updateMatch('skip')}>Passer la question</button>}
       {complete && !lastQuestion && (uid === hostUid
