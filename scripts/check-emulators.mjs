@@ -231,12 +231,34 @@ for (const mode of ['classic', 'marathon', 'sandbox']) {
   const sources = mode === 'classic' ? shuffled.sources : {
     ...shuffled.sources, 'next-question': { seriesId: 'extra-series', position: 0, slot: 0 },
   }
-  const start = { ...startRound, body: { ...shuffled, sources } }
+  const start = { ...startRound, body: { ...shuffled, sources, runId: 'ABCDEFGH' } }
   await expectDenied(roundPath, { ...start, body: { ...start.body, questionIds: ['next-question', 'next-question'] } })
   await expectDenied(roundPath, {
     ...start, body: { ...start.body, sources: { ...sources, 'test-question': { seriesId: 'extra-series', position: 0, slot: 1 } } },
   })
   assert.equal((await databaseRequest(roundPath, start)).status, 200, mode)
+  const skipFirst = { method: 'PUT', token: administrator.token, body: 'ABCDEFGH' }
+  const replay = { method: 'DELETE', token: administrator.token }
+  await expectDenied(roundPath, replay)
+  await expectDenied(`${roundPath}/skipped`, { ...skipFirst, token: player.token })
+  await expectDenied(`${roundPath}/skipped`, { ...skipFirst, body: 'BCDEFGHJ' })
+  assert.equal((await databaseRequest(`${roundPath}/skipped`, skipFirst)).status, 200)
+  await expectDenied(`${roundPath}/moves/0`, {
+    ...play(0, 0, administrator.token), body: { turn: 0, option: 0, runId: 'ABCDEFGH' },
+  })
+  assert.equal((await databaseRequest(nextPath, {
+    ...advance, body: { index: 1, previousLastTurn: -1, questionId: 'test-question', startTurn: 0, runId: 'ABCDEFGH' },
+  })).status, 200)
+  assert.equal((await databaseRequest(`${nextPath}/skipped`, skipFirst)).status, 200)
+  await expectDenied(roundPath, { ...replay, token: player.token })
+  assert.equal((await databaseRequest(roundPath, replay)).status, 200)
+  const reopened = await (await databaseRequest(roomPath, { token: player.token })).json()
+  assert.deepEqual(reopened.members, { ...room.members, [player.uid]: player.nickname })
+  assert.equal(reopened.round, undefined)
+  assert.equal((await databaseRequest(roundPath, { ...start, body: { ...start.body, runId: 'BCDEFGHJ' } })).status, 200)
+  await expectDenied(`${roundPath}/moves/0`, {
+    ...play(0, 0, administrator.token), body: { turn: 0, option: 0, runId: 'ABCDEFGH' },
+  })
   assert.equal((await databaseRequest(roomPath, { method: 'DELETE', token: administrator.token })).status, 200)
 }
 

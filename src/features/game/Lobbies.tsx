@@ -222,6 +222,7 @@ export function LobbyRoom({ user }: { user: User }) {
       if (!questionIds.length) throw new Error('Aucune question')
       await set(child(roomsRef, `${code}/round`), {
         questionId: questionIds[0], questionIds, questionCount: questionIds.length, order, playerCount: order.length,
+        runId: createCode(),
         ...(sources && { sources }),
       } satisfies Match)
     } catch {
@@ -240,7 +241,7 @@ export function LobbyRoom({ user }: { user: User }) {
         <Link className="btn secondary" to="/parties">Retour aux parties</Link>
       </> : room === undefined ? <p role="status">Chargement du salon.</p> : <>
         {room.round ? 'questionIds' in room.round
-          ? <LiveMatch database={database} code={code} match={room.round} uid={user.uid} hostUid={room.hostUid} members={room.members} />
+          ? <LiveMatch key={room.round.runId} database={database} code={code} match={room.round} uid={user.uid} hostUid={room.hostUid} members={room.members} />
           : <LiveRound database={database} code={code} round={room.round} uid={user.uid} members={room.members} /> : <>
         <h2>{!room.mode || room.mode === 'classic' ? room.seriesName : modeLabels[room.mode]}</h2>
         <label>Code d’invitation <input className="input-text lobby-code" readOnly value={displayCode(code)}

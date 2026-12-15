@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ref, set } from 'firebase/database'
+import { ref, runTransaction, set } from 'firebase/database'
 import type { Database } from 'firebase/database'
 import { LiveRound, readIntruderHit } from './LiveRound'
 import type { Move, Round } from './LiveRound'
 
-type FollowingRound = { index: number; previousLastTurn: number; questionId: string; startTurn: number; moves?: Move[] }
+type FollowingRound = { index: number; previousLastTurn: number; questionId: string; startTurn: number; moves?: Move[]; skipped?: Round['skipped']; runId?: string }
 export type Match = Round & {
   questionIds: string[]
   questionCount: number
@@ -24,14 +24,15 @@ type Props = {
 export function LiveMatch({ database, code, uid, hostUid, members, match }: Props) {
   const [results, setResults] = useState<Record<number, boolean>>({})
   const [pending, setPending] = useState(false)
-  const [advanceError, setAdvanceError] = useState(false)
+  const [actionError, setActionError] = useState('')
   const [resultsError, setResultsError] = useState(false)
   const [reloadResults, setReloadResults] = useState(0)
   const following = Object.values(match.following ?? {}).filter(Boolean)
   const currentRound = following.at(-1)
   const index = currentRound?.index ?? 0
   const moves = currentRound ? currentRound.moves ?? [] : match.moves ?? []
-  const complete = Object.hasOwn(results, index)
+  const skipped = currentRound ? currentRound.skipped : match.skipped
+  const complete = Boolean(skipped) || Object.hasOwn(results, index)
   const lastQuestion = index === match.questionCount - 1
   const recordResult = useCallback((hit: boolean) => {
     setResults((current) => Object.hasOwn(current, index) ? current : { ...current, [index]: hit })
@@ -50,20 +51,33 @@ export function LiveMatch({ database, code, uid, hostUid, members, match }: Prop
     return () => { active = false }
   }, [database, code, index, reloadResults])
 
-  async function advance() {
-    if (uid !== hostUid || !complete || lastQuestion || pending) return
+  async function updateMatch(action: 'skip' | 'advance' | 'replay') {
+    if (uid !== hostUid || pending) return
     setPending(true)
-    setAdvanceError(false)
+    setActionError('')
     const next = index + 1
+    const roundPath = `rooms/${code}/round`
     try {
-      await set(ref(database, `rooms/${code}/round/following/${next}`), {
-        index: next,
-        previousLastTurn: moves.length - 1,
-        questionId: match.questionIds[next],
-        startTurn: ((currentRound?.startTurn ?? 0) + moves.length) % match.playerCount,
-      } satisfies FollowingRound)
+      if (action === 'skip') {
+        const currentPath = index === 0 ? roundPath : `${roundPath}/following/${index}`
+        await set(ref(database, `${currentPath}/skipped`), match.runId ?? true)
+      }
+      if (action === 'replay') {
+        const result = await runTransaction(ref(database, roundPath),
+          (current: Match | null) => current && current.runId === match.runId ? null : undefined,
+          { applyLocally: false })
+        if (!result.committed) throw new Error('Partie remplacée')
+      } else if (!lastQuestion) {
+        await set(ref(database, `${roundPath}/following/${next}`), {
+          index: next,
+          previousLastTurn: moves.length - 1,
+          questionId: match.questionIds[next],
+          startTurn: ((currentRound?.startTurn ?? 0) + moves.length) % match.playerCount,
+          ...(match.runId && { runId: match.runId }),
+        } satisfies FollowingRound)
+      }
     } catch {
-      setAdvanceError(true)
+      setActionError('Action impossible. Vérifie l’état de la partie et réessaie.')
     } finally {
       setPending(false)
     }
@@ -83,20 +97,23 @@ export function LiveMatch({ database, code, uid, hostUid, members, match }: Prop
     name: members[player],
     score: match.questionCount - (penalties.get(player) ?? 0),
   }))
-  const scoresReady = Object.keys(results).length >= index + Number(complete)
+  const scoresReady = Array.from({ length: index }, (_, previous) => previous)
+    .every((previous) => Object.hasOwn(results, previous))
   const ranking = lastQuestion && complete
   if (ranking) scores.sort((left, right) => right.score - left.score || left.name.localeCompare(right.name))
 
   return (
     <>
       <LiveRound key={index} database={database} code={code} uid={uid} members={members}
-        round={currentRound ? { ...match, questionId: currentRound.questionId, moves: currentRound.moves } : match}
+        round={currentRound ? { ...match, questionId: currentRound.questionId, moves: currentRound.moves, skipped } : match}
         questionNumber={index + 1} questionCount={match.questionCount} startTurn={currentRound?.startTurn}
         onComplete={recordResult} />
+      {!complete && uid === hostUid && <button className="btn secondary" disabled={pending}
+        onClick={() => void updateMatch('skip')}>Passer la question</button>}
       {complete && !lastQuestion && (uid === hostUid
-        ? <button className="btn primary" disabled={pending} onClick={() => void advance()}>Question suivante</button>
+        ? <button className="btn primary" disabled={pending} onClick={() => void updateMatch('advance')}>Question suivante</button>
         : <p role="status">En attente de la prochaine question.</p>)}
-      {advanceError && <p role="alert">Impossible d’afficher la question suivante. Réessaie.</p>}
+      {actionError && <p role="alert">{actionError}</p>}
       <h2>{ranking ? 'Classement final' : 'Scores'}</h2>
       {resultsError && <p role="alert">Impossible de charger les scores. <button className="btn secondary" onClick={() => {
         setResultsError(false)
@@ -111,6 +128,8 @@ export function LiveMatch({ database, code, uid, hostUid, members, match }: Prop
           </tr>)}
         </tbody>
       </table> : <p role="status">Chargement des scores.</p>)}
+      {ranking && scoresReady && uid === hostUid && <button className="btn primary" disabled={pending}
+        onClick={() => void updateMatch('replay')}>Rejouer</button>}
     </>
   )
 }

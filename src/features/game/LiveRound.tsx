@@ -6,7 +6,9 @@ export type Round = {
   questionId: string
   order: string[]
   playerCount: number
-  moves?: { turn: number; option: number }[]
+  runId?: string
+  skipped?: true | string
+  moves?: { turn: number; option: number; runId?: string }[]
 }
 
 export type Move = NonNullable<Round['moves']>[number]
@@ -67,7 +69,7 @@ export function LiveRound({
 
     async function loadFacts() {
       try {
-        await set(review, { room: code, index: questionNumber - 1 })
+        await set(review, { room: code, index: questionNumber - 1, ...(round.runId && { runId: round.runId }) })
         if (!active) return
         const snapshots = await Promise.all(Array.from({ length: 7 }, (_, index) =>
           get(child(question, `propositions/${index}/fun_fact`))))
@@ -82,7 +84,7 @@ export function LiveRound({
 
     void loadFacts()
     return () => { active = false }
-  }, [finished, database, uid, code, questionNumber, round.questionId, factsRetry])
+  }, [finished, database, uid, code, questionNumber, round.questionId, round.runId, factsRetry])
 
   useEffect(() => {
     let active = true
@@ -101,7 +103,7 @@ export function LiveRound({
   }, [database, round.questionId, retry])
 
   useEffect(() => {
-    if (lastOption === undefined || pending) return
+    if (lastOption === undefined || pending || round.skipped) return
     let active = true
     readIntruderHit(database, code, questionNumber - 1).then((hit) => {
       if (!active) return
@@ -116,15 +118,17 @@ export function LiveRound({
       if (active) setMessage('Impossible de vérifier la réponse. Réessaie.')
     })
     return () => { active = false }
-  }, [database, code, turn, lastOption, round.moves, pending, retry, questionNumber, onComplete])
+  }, [database, code, turn, lastOption, round.moves, round.skipped, pending, retry, questionNumber, onComplete])
 
   async function selectOption(option: number) {
-    if (activeUid !== uid || pending || checkedTurn !== turn || finished || picked.has(option)) return
+    if (activeUid !== uid || pending || checkedTurn !== turn || finished || round.skipped || picked.has(option)) return
     setPending(true)
     setMessage('')
     try {
       const roundPath = questionNumber === 1 ? 'round' : `round/following/${questionNumber - 1}`
-      await set(ref(database, `rooms/${code}/${roundPath}/moves/${turn}`), { turn, option })
+      await set(ref(database, `rooms/${code}/${roundPath}/moves/${turn}`), {
+        turn, option, ...(round.runId && { runId: round.runId }),
+      })
     } catch {
       setMessage('Réponse non enregistrée. Vérifie que le tour est toujours à toi.')
     } finally {
@@ -140,7 +144,7 @@ export function LiveRound({
       <div id="game-header">
         <span className="game-progress">Question {questionNumber} / {questionCount}</span>
         <span className="game-current-player" aria-live="polite">
-          {finished ? 'Manche terminée' : checkedTurn !== turn ? 'Réponse en cours de vérification'
+          {round.skipped ? 'Question passée' : finished ? 'Manche terminée' : checkedTurn !== turn ? 'Réponse en cours de vérification'
             : activeUid === uid ? 'À toi de jouer' : `Au tour de ${members[activeUid]}`}
         </span>
         <div className="game-players game-player-legend" role="group" aria-label="Repères des joueurs">
@@ -162,7 +166,7 @@ export function LiveRound({
             <div key={index}>
               <div className="game-answer-row live-answer-row">
                 <button type="button" className={`game-answer-button ${result}`}
-                  disabled={finished || activeUid !== uid || pending || checkedTurn !== turn || picked.has(index)}
+                  disabled={Boolean(round.skipped) || finished || activeUid !== uid || pending || checkedTurn !== turn || picked.has(index)}
                   onClick={() => void selectOption(index)}>
                   {option}{result === 'intrus' ? ' — intrus' : ''}
                 </button>
