@@ -10,6 +10,7 @@ import { useAdminRole } from '../features/admin/useAdminRole'
 import { GamePreview } from '../features/game/GamePreview'
 import { Lobbies, LobbyRoom } from '../features/game/Lobbies'
 import { invitationSearch, normalizeCode } from '../features/game/invitations'
+import { ResumeGameLink } from '../features/game/ResumeGameLink'
 
 export function App() {
   const [user, setUser] = useState<User | null>()
@@ -33,6 +34,7 @@ export function App() {
             <h1>Coup par Coup</h1>
             <h2>Menu principal</h2>
             <div className="menu-buttons">
+              {user && <ResumeGameLink key={user.uid} uid={user.uid} />}
               <Link className="btn big primary" to="/solo">Jouer en solo</Link>
               {user && <Link className="btn big primary" to="/parties">Jouer en ligne</Link>}
               <Link className={`btn big ${user ? 'secondary' : 'primary'}`} to="/apercu">Aperçu du plateau</Link>

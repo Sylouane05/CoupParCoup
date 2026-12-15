@@ -14,6 +14,7 @@ import type { GameMode } from './modes'
 import { isPresent, presenceTimeout, useRoomPresence } from './presence'
 import type { Presence } from './presence'
 import { displayCode, invitationSearch, normalizeCode } from './invitations'
+import { forgetRoom, rememberRoom } from './resumeRoom'
 
 const { database } = getFirebase()
 const catalogRef = ref(database, 'seriesCatalog')
@@ -235,14 +236,22 @@ export function LobbyRoom({ user }: { user: User }) {
 
   useEffect(() => {
     if (!validCode) return
-    return onValue(child(roomsRef, code), (snapshot) => setRoom(snapshot.val()), () => setRoom(null))
-  }, [code, validCode])
+    return onValue(child(roomsRef, code), (snapshot) => {
+      if (snapshot.child(`members/${user.uid}`).exists()) rememberRoom(user.uid, code)
+      else forgetRoom(user.uid, code)
+      setRoom(snapshot.val())
+    }, (error) => {
+      if (/permission.denied/i.test(error.message)) forgetRoom(user.uid, code)
+      setRoom(null)
+    })
+  }, [code, validCode, user.uid])
 
   async function leave() {
     setPending(true)
     setMessage('')
     try {
       await remove(child(roomsRef, room?.hostUid === user.uid ? code : `${code}/members/${user.uid}`))
+      forgetRoom(user.uid, code)
       navigate(room?.solo ? '/solo' : '/parties', { replace: true })
     } catch {
       setMessage('Impossible de quitter le salon. Réessaie.')
