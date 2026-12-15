@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { User } from 'firebase/auth'
-import { child, get, onValue, ref, remove, serverTimestamp, set } from 'firebase/database'
+import { child, get, onValue, ref, remove, serverTimestamp, set, update } from 'firebase/database'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { getFirebase } from '../../firebase/client'
 import { nicknameFromEmail } from '../auth/auth'
@@ -38,16 +38,20 @@ type Room = {
   round?: Round | Match
 }
 
-export function Lobbies({ user, invitation }: { user: User; invitation: string | null }) {
+type RoomSettings = Pick<Room, 'seriesId' | 'seriesName'> & { mode: GameMode; selectedSeries: Room['selectedSeries'] | null }
+
+function RoomSettingsForm({ initial, save, cancel }: {
+  initial?: Room
+  save: (settings: RoomSettings) => Promise<void>
+  cancel?: () => void
+}) {
   const [catalog, setCatalog] = useState<[string, CatalogEntry][]>()
-  const [seriesId, setSeriesId] = useState('')
-  const [mode, setMode] = useState<GameMode>('classic')
-  const [marathon, setMarathon] = useState<string[]>([])
-  const [code, setCode] = useState(invitation ? displayCode(invitation) : '')
+  const [seriesId, setSeriesId] = useState(initial?.seriesId ?? '')
+  const [mode, setMode] = useState<GameMode>(initial?.mode ?? 'classic')
+  const [marathon, setMarathon] = useState<string[]>(Object.keys(initial?.selectedSeries ?? {}))
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState('')
   const [catalogError, setCatalogError] = useState(false)
-  const navigate = useNavigate()
+  const [error, setError] = useState('')
   const selection = catalog?.filter(([id]) =>
     mode === 'sandbox' || (mode === 'marathon' ? marathon.includes(id) : id === seriesId)) ?? []
 
@@ -56,57 +60,27 @@ export function Lobbies({ user, invitation }: { user: User; invitation: string |
     setCatalog(entries.filter(([, entry]) => entry.questionCount > 0))
     setCatalogError(false)
   }, () => setCatalogError(true)), [])
-
-  async function createRoom(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!selection.length || pending) return
+    if (pending || !selection.length) return
     const [selectedId, series] = selection[0]
-    const roomCode = createCode()
     setPending(true)
     setError('')
     try {
-      await set(child(roomsRef, roomCode), {
-        hostUid: user.uid,
-        createdAt: serverTimestamp(),
-        seriesId: selectedId,
-        seriesName: series.name,
-        mode,
-        ...(mode === 'marathon' && { selectedSeries: Object.fromEntries(selection.map(([id]) => [id, true as const])) }),
-        members: { [user.uid]: nicknameFromEmail(user.email) },
+      await save({
+        mode, seriesId: selectedId, seriesName: series.name,
+        selectedSeries: mode === 'marathon' ? Object.fromEntries(selection.map(([id]) => [id, true as const])) : null,
       })
-      navigate(`/salon/${roomCode}`)
     } catch {
-      setError('Création impossible. Vérifie ta connexion et que la série est toujours disponible.')
-    } finally {
-      setPending(false)
-    }
-  }
-
-  async function joinRoom(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const roomCode = normalizeCode(code)
-    if (pending) return
-    if (!roomCode) {
-      setError('Saisis le code du salon, par exemple K7ME-4TQX.')
-      return
-    }
-    setPending(true)
-    setError('')
-    try {
-      await set(child(roomsRef, `${roomCode}/members/${user.uid}`), nicknameFromEmail(user.email))
-      navigate(`/salon/${roomCode}`)
-    } catch {
-      setError('Impossible de rejoindre ce salon. Vérifie le code et que le salon est toujours ouvert.')
+      setError('Impossible d’enregistrer les réglages. Vérifie que le salon et les séries sont disponibles.')
     } finally {
       setPending(false)
     }
   }
 
   return (
-    <section className="card">
-      <h1>Parties multijoueurs</h1>
-      {!invitation && <form className="auth-form" onSubmit={createRoom}>
-        <h2>Créer un salon</h2>
+    <form className="auth-form" onSubmit={submit}>
+        <h2>{initial ? "Réglages de la partie" : "Créer un salon"}</h2>
         {catalogError ? <p role="alert">Impossible de charger les séries.</p>
           : !catalog ? <p role="status">Chargement des séries.</p>
           : catalog.length === 0 ? <p>Aucune série avec des questions.</p>
@@ -137,9 +111,55 @@ export function Lobbies({ user, invitation }: { user: User; invitation: string |
               </label>)}
             </fieldset>}
             {mode === 'sandbox' && <p>Toutes les séries sont mélangées.</p>}
-            <button type="submit" className="btn primary" disabled={pending || !selection.length}>Créer le salon</button>
+            <button type="submit" className="btn primary" disabled={pending || !selection.length}>{initial ? "Enregistrer" : "Créer le salon"}</button>
           </>}
-      </form>}
+      {error && <p role="alert">{error}</p>}
+      {cancel && <button type="button" className="btn secondary" disabled={pending} onClick={cancel}>Annuler</button>}
+    </form>
+  )
+}
+
+export function Lobbies({ user, invitation }: { user: User; invitation: string | null }) {
+  const [code, setCode] = useState(invitation ? displayCode(invitation) : '')
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  const navigate = useNavigate()
+
+  async function createRoom(settings: RoomSettings) {
+    const roomCode = createCode()
+    await set(child(roomsRef, roomCode), {
+      hostUid: user.uid,
+      createdAt: serverTimestamp(),
+      ...settings,
+      members: { [user.uid]: nicknameFromEmail(user.email) },
+    })
+    navigate(`/salon/${roomCode}`)
+  }
+
+  async function joinRoom(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const roomCode = normalizeCode(code)
+    if (pending) return
+    if (!roomCode) {
+      setError('Saisis le code du salon, par exemple K7ME-4TQX.')
+      return
+    }
+    setPending(true)
+    setError('')
+    try {
+      await set(child(roomsRef, `${roomCode}/members/${user.uid}`), nicknameFromEmail(user.email))
+      navigate(`/salon/${roomCode}`)
+    } catch {
+      setError('Impossible de rejoindre ce salon. Vérifie le code et que le salon est toujours ouvert.')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <section className="card">
+      <h1>Parties multijoueurs</h1>
+      {!invitation && <RoomSettingsForm save={createRoom} />}
       <form className="auth-form" onSubmit={joinRoom}>
         <h2>Rejoindre un salon</h2>
         <label>Code d’invitation
@@ -163,6 +183,7 @@ export function LobbyRoom({ user }: { user: User }) {
   const [confirmClose, setConfirmClose] = useState(false)
   const [message, setMessage] = useState('')
   const [showInvitation, setShowInvitation] = useState(false)
+  const [editingSettings, setEditingSettings] = useState(false)
   const navigate = useNavigate()
   const validCode = normalizeCode(code) === code
   const inviteUrl = new URL(`/parties${invitationSearch(code)}`, window.location.origin).href
@@ -220,7 +241,7 @@ export function LobbyRoom({ user }: { user: User }) {
   }
 
   async function startRound() {
-    if (!room || room.hostUid !== user.uid || room.round || pending) return
+    if (!room || room.hostUid !== user.uid || room.round || pending || editingSettings) return
     const order = [user.uid, ...Object.keys(room.members).filter((uid) => uid !== user.uid)]
     if (order.length < 2) return
     setPending(true)
@@ -281,8 +302,18 @@ export function LobbyRoom({ user }: { user: User }) {
                 : (presence[uid] ?? room.createdAt ?? now) <= now - presenceTimeout ? ' · Déconnecté' : ''}</li>
           )}
         </ul>
-        {isHost && <button className="btn primary" disabled={pending || Object.keys(room.members).length < 2}
-          onClick={() => void startRound()}>Lancer la partie</button>}
+        {isHost && (editingSettings
+          ? <RoomSettingsForm initial={room} cancel={() => setEditingSettings(false)} save={async (settings) => {
+            await update(child(roomsRef, code), settings)
+            setEditingSettings(false)
+            setMessage('Réglages mis à jour.')
+          }} />
+          : <div className="menu-buttons">
+            <button type="button" className="btn primary" disabled={pending || Object.keys(room.members).length < 2}
+              onClick={() => void startRound()}>Lancer la partie</button>
+            <button type="button" className="btn secondary" disabled={pending}
+              onClick={() => setEditingSettings(true)}>Modifier le mode ou les séries</button>
+          </div>)}
         {Object.keys(room.members).length < 2 && <p>En attente d’un deuxième joueur.</p>}
         </>}
         {!isHost && hostDisconnected && isPresent(presence, user.uid, now) &&

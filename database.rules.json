@@ -50,16 +50,18 @@
       "$code": {
         ".read": "auth != null && data.child('members').child(auth.uid).exists()",
         ".write": "auth != null && ((!data.exists() && newData.exists() && $code.matches(/^[A-HJ-NP-Z2-9]{8}$/) && newData.child('hostUid').val() === auth.uid) || (data.child('hostUid').val() === auth.uid && !newData.exists()))",
-        ".validate": "newData.hasChildren(['hostUid', 'seriesId', 'seriesName', 'members']) && newData.child('hostUid').isString() && newData.child('members').child(newData.child('hostUid').val()).exists() && (newData.child('mode').val() === 'marathon' ? newData.child('selectedSeries').child(newData.child('seriesId').val()).val() === true : !newData.hasChild('selectedSeries'))",
+        ".validate": "newData.hasChildren(['hostUid', 'seriesId', 'seriesName', 'members']) && newData.child('hostUid').isString() && newData.child('members').child(newData.child('hostUid').val()).exists() && (newData.child('mode').val() === 'marathon' ? newData.child('selectedSeries').child(newData.child('seriesId').val()).val() === true : !newData.hasChild('selectedSeries')) && ((newData.child('seriesId').val() === data.child('seriesId').val() && newData.child('seriesName').val() === data.child('seriesName').val()) || newData.child('seriesName').val() === root.child('seriesCatalog').child(newData.child('seriesId').val()).child('name').val())",
         "hostUid": {
           ".validate": "newData.val() === auth.uid",
           ".write": "auth != null && data.isString() && newData.val() === auth.uid && data.val() !== auth.uid && root.child('rooms/'+$code).child('members').child(auth.uid).exists() && root.child('rooms/'+$code).child('presence').child(auth.uid).val() > now - 45000 && (root.child('rooms/'+$code).child('createdAt').exists() || root.child('rooms/'+$code).child('presence').child(data.val()).exists()) && (root.child('rooms/'+$code).child('presence').child(data.val()).exists() ? root.child('rooms/'+$code).child('presence').child(data.val()).val() : root.child('rooms/'+$code).child('createdAt').val()) <= now - 45000"
         },
         "seriesId": {
-          ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]+$/) && root.child('seriesCatalog').child(newData.val()).child('questionCount').val() > 0"
+          ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]+$/) && root.child('seriesCatalog').child(newData.val()).child('questionCount').val() > 0",
+          ".write": "auth != null && root.child('rooms').child($code).child('hostUid').val() === auth.uid && !root.child('rooms').child($code).child('round').exists()"
         },
         "seriesName": {
-          ".validate": "newData.isString() && newData.val() === root.child('seriesCatalog').child(newData.parent().child('seriesId').val()).child('name').val()"
+          ".validate": "newData.isString() && newData.val() === root.child('seriesCatalog').child(newData.parent().child('seriesId').val()).child('name').val()",
+          ".write": "auth != null && root.child('rooms').child($code).child('hostUid').val() === auth.uid && !root.child('rooms').child($code).child('round').exists()"
         },
         "round": {
           ".write": "(auth != null && !data.exists() && newData.exists() && root.child('rooms').child($code).child('hostUid').val() === auth.uid) || (auth != null && root.child('rooms/'+$code).child('hostUid').val() === auth.uid && !newData.exists() && data.child('questionCount').val() > 0 && (data.child('questionCount').val() === 1 ? data : data.child('following').child('' + (data.child('questionCount').val() - 1))).exists() && ((data.child('questionCount').val() === 1 ? data : data.child('following').child('' + (data.child('questionCount').val() - 1))).child('skipped').exists() || (data.child('questionCount').val() === 1 ? data : data.child('following').child('' + (data.child('questionCount').val() - 1))).child('moves/5').exists() || ((root.child('admin/questions').child((data.child('questionCount').val() === 1 ? data : data.child('following').child('' + (data.child('questionCount').val() - 1))).child('questionId').val()).child('intrus_index').val() !== null) && ((data.child('questionCount').val() === 1 ? data : data.child('following').child('' + (data.child('questionCount').val() - 1))).child('moves/0/option').val() === root.child('admin/questions').child((data.child('questionCount').val() === 1 ? data : data.child('following').child('' + (data.child('questionCount').val() - 1))).child('questionId').val()).child('intrus_index').val() || (data.child('questionCount').val() === 1 ? data : data.child('following').child('' + (data.child('questionCount').val() - 1))).child('moves/1/option').val() === root.child('admin/questions').child((data.child('questionCount').val() === 1 ? data : data.child('following').child('' + (data.child('questionCount').val() - 1))).child('questionId').val()).child('intrus_index').val() || (data.child('questionCount').val() === 1 ? data : data.child('following').child('' + (data.child('questionCount').val() - 1))).child('moves/2/option').val() === root.child('admin/questions').child((data.child('questionCount').val() === 1 ? data : data.child('following').child('' + (data.child('questionCount').val() - 1))).child('questionId').val()).child('intrus_index').val() || (data.child('questionCount').val() === 1 ? data : data.child('following').child('' + (data.child('questionCount').val() - 1))).child('moves/3/option').val() === root.child('admin/questions').child((data.child('questionCount').val() === 1 ? data : data.child('following').child('' + (data.child('questionCount').val() - 1))).child('questionId').val()).child('intrus_index').val() || (data.child('questionCount').val() === 1 ? data : data.child('following').child('' + (data.child('questionCount').val() - 1))).child('moves/4/option').val() === root.child('admin/questions').child((data.child('questionCount').val() === 1 ? data : data.child('following').child('' + (data.child('questionCount').val() - 1))).child('questionId').val()).child('intrus_index').val() || (data.child('questionCount').val() === 1 ? data : data.child('following').child('' + (data.child('questionCount').val() - 1))).child('moves/5/option').val() === root.child('admin/questions').child((data.child('questionCount').val() === 1 ? data : data.child('following').child('' + (data.child('questionCount').val() - 1))).child('questionId').val()).child('intrus_index').val()))))",
@@ -211,12 +213,14 @@
         },
         "$other": { ".validate": false },
         "mode": {
-          ".validate": "newData.val() === 'classic' || newData.val() === 'marathon' || newData.val() === 'sandbox'"
+          ".validate": "newData.val() === 'classic' || newData.val() === 'marathon' || newData.val() === 'sandbox'",
+          ".write": "auth != null && root.child('rooms').child($code).child('hostUid').val() === auth.uid && !root.child('rooms').child($code).child('round').exists()"
         },
         "selectedSeries": {
           "$series": {
             ".validate": "newData.val() === true && root.child('seriesCatalog').child($series).child('questionCount').val() > 0"
-          }
+          },
+          ".write": "auth != null && root.child('rooms').child($code).child('hostUid').val() === auth.uid && !root.child('rooms').child($code).child('round').exists()"
         },
         "createdAt": {
           ".validate": "newData.isNumber() && newData.val() >= now - 3000 && newData.val() <= now"

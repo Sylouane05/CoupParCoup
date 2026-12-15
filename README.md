@@ -82,7 +82,7 @@ Dans **Administration → Séries**, nomme la série et ajoute ses questions dan
 
 Le mode **Classique** mélange les questions d'une série. Le **Marathon** mélange les questions des séries sélectionnées. Le **Bac à sable** mélange les questions de toutes les séries non vides. Une question présente dans plusieurs séries n'apparaît qu'une fois par partie. Le tirage est partagé par tout le salon.
 
-L'hôte peut passer une question en cours sans pénalité. Depuis le classement, **Rejouer** ramène tout le monde dans le même salon. Le prochain lancement mélange à nouveau les questions du mode choisi.
+L'hôte peut passer une question en cours sans pénalité. Depuis le classement, **Rejouer** ramène tout le monde dans le même salon. Avant de relancer, l'hôte peut choisir **Modifier le mode ou les séries**. Le prochain lancement mélange à nouveau les questions selon ces réglages.
 
 Un joueur absent peut revenir avec le même compte et le même code. Après environ 45 secondes sans signal de présence, l'hôte peut passer le tour de ce joueur à un participant connecté. Quand l'hôte est absent, un participant connecté peut reprendre son rôle depuis le salon.
 

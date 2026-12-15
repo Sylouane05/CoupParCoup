@@ -255,7 +255,23 @@ for (const mode of ['classic', 'marathon', 'sandbox']) {
   const reopened = await (await databaseRequest(roomPath, { token: player.token })).json()
   assert.deepEqual(reopened.members, { ...room.members, [player.uid]: player.nickname })
   assert.equal(reopened.round, undefined)
+  const settings = { method: 'PATCH', token: administrator.token, body: {
+    mode: 'classic', seriesId: 'extra-series', seriesName: 'Autre série', selectedSeries: null,
+  } }
+  await expectDenied(roomPath, { ...settings, token: player.token })
+  await expectDenied(roomPath, { ...settings, body: { seriesId: 'extra-series', selectedSeries: null } })
+  assert.equal((await databaseRequest(roomPath, settings)).status, 200)
+  const updated = await (await databaseRequest(roomPath, { token: player.token })).json()
+  assert.equal(updated.seriesId, 'extra-series')
+  assert.equal(updated.mode, 'classic')
+  assert.equal(updated.selectedSeries, undefined)
+  assert.deepEqual(updated.members, reopened.members)
+  assert.equal((await databaseRequest(roomPath, {
+    ...settings,
+    body: { mode, seriesId: room.seriesId, seriesName: room.seriesName, selectedSeries: body.selectedSeries ?? null },
+  })).status, 200)
   assert.equal((await databaseRequest(roundPath, { ...start, body: { ...start.body, runId: 'BCDEFGHJ' } })).status, 200)
+  await expectDenied(roomPath, settings)
   await expectDenied(`${roundPath}/moves/0`, {
     ...play(0, 0, administrator.token), body: { turn: 0, option: 0, runId: 'ABCDEFGH' },
   })
