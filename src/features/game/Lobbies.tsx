@@ -111,10 +111,14 @@ function RoomSettingsForm({ initial, save, cancel }: {
               </label>)}
             </fieldset>}
             {mode === 'sandbox' && <p>Toutes les séries sont mélangées.</p>}
-            <button type="submit" className="btn primary" disabled={pending || !selection.length}>{initial ? "Enregistrer" : "Créer le salon"}</button>
           </>}
       {error && <p role="alert">{error}</p>}
-      {cancel && <button type="button" className="btn secondary" disabled={pending} onClick={cancel}>Annuler</button>}
+      {catalog && !catalogError && catalog.length > 0 && <div className="button-group">
+        <button type="submit" className="btn primary" disabled={pending || !selection.length}>{initial ? 'Enregistrer' : 'Créer le salon'}</button>
+        {cancel && <button type="button" className="btn secondary" disabled={pending} onClick={cancel}>Annuler</button>}
+      </div>}
+      {cancel && (!catalog || catalogError || catalog.length === 0) &&
+        <button type="button" className="btn secondary" onClick={cancel}>Annuler</button>}
     </form>
   )
 }
@@ -287,13 +291,17 @@ export function LobbyRoom({ user }: { user: User }) {
             hostUid={room.hostUid} members={room.members} presence={presence} now={now} createdAt={room.createdAt ?? now} />
           : <LiveRound database={database} code={code} round={room.round} uid={user.uid} members={room.members} /> : <>
         <h2>{!room.mode || room.mode === 'classic' ? room.seriesName : modeLabels[room.mode]}</h2>
-        <label>Code d’invitation <input className="input-text lobby-code" readOnly value={displayCode(code)}
-          onFocus={(event) => event.currentTarget.select()} /></label>
-        <button type="button" className="btn secondary" onClick={() => void copyCode()}>Copier le code</button>
-        <button type="button" className="btn primary" onClick={() => void copyInvitation()}>Copier le lien d’invitation</button>
-        {showInvitation && <label>Lien d’invitation
-          <input className="input-text" readOnly value={inviteUrl} onFocus={(event) => event.currentTarget.select()} />
-        </label>}
+        <div className="lobby-invitation">
+          <label>Code d’invitation <input className="input-text lobby-code" readOnly value={displayCode(code)}
+            onFocus={(event) => event.currentTarget.select()} /></label>
+          <div className="button-group">
+            <button type="button" className="btn secondary" onClick={() => void copyCode()}>Copier le code</button>
+            <button type="button" className="btn primary" onClick={() => void copyInvitation()}>Copier le lien d’invitation</button>
+          </div>
+          {showInvitation && <label>Lien d’invitation
+            <input className="input-text" readOnly value={inviteUrl} onFocus={(event) => event.currentTarget.select()} />
+          </label>}
+        </div>
         <h2>Joueurs</h2>
         <ul className="list-container admin-questions">
           {Object.entries(room.members).map(([uid, nickname]) =>

@@ -127,10 +127,11 @@ export function LiveMatch({ database, code, uid, hostUid, members, match, presen
         questionNumber={index + 1} questionCount={match.questionCount} startTurn={currentRound?.startTurn}
         onComplete={recordResult} />
       {!complete && activeAbsent && <p role="status">{members[activePlayer]} est déconnecté.</p>}
-      {!complete && activeAbsent && replacement !== undefined && uid === hostUid &&
-        <button className="btn secondary" disabled={pending} onClick={() => void updateMatch('pass')}>Passer son tour</button>}
-      {!complete && uid === hostUid && <button className="btn secondary" disabled={pending}
-        onClick={() => void updateMatch('skip')}>Passer la question</button>}
+      {!complete && uid === hostUid && <div className="button-group match-actions">
+        {activeAbsent && replacement !== undefined &&
+          <button className="btn secondary" disabled={pending} onClick={() => void updateMatch('pass')}>Passer son tour</button>}
+        <button className="btn secondary" disabled={pending} onClick={() => void updateMatch('skip')}>Passer la question</button>
+      </div>}
       {complete && !lastQuestion && (uid === hostUid
         ? <button className="btn primary" disabled={pending} onClick={() => void updateMatch('advance')}>Question suivante</button>
         : <p role="status">En attente de la prochaine question.</p>)}

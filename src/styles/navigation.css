@@ -7,6 +7,47 @@
 .auth-form {
   max-width: 440px;
   margin: 24px auto 0;
+  display: grid;
+  gap: 16px;
+}
+
+.auth-form > :is(h2, p, .form-group, .menu-buttons) {
+  margin-block: 0;
+}
+
+.auth-form > .menu-buttons {
+  margin-top: 4px;
+}
+
+.auth-form + .auth-form {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.auth-form > label,
+.lobby-invitation > label,
+.admin-editor label:has(> .input-text) {
+  display: grid;
+  gap: 6px;
+}
+
+.lobby-invitation {
+  display: grid;
+  gap: 14px;
+  max-width: 440px;
+  margin: 16px auto 24px;
+}
+
+.button-group {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 12px;
+}
+
+.match-actions {
+  margin-block: 16px;
 }
 
 .home-logo {
@@ -18,6 +59,11 @@
   display: block;
   padding-block: 4px;
   text-align: left;
+}
+
+.lobby-series {
+  min-width: 0;
+  margin: 0;
 }
 
 #preview-title {
@@ -49,15 +95,19 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
 .admin-proposition {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.admin-editor fieldset > .admin-actions {
+  margin-top: 16px;
 }
 
 .admin-series-order li + li {
@@ -121,6 +171,9 @@
 }
 
 @media (max-width: 520px) {
+  .button-group > .btn {
+    flex: 1 1 100%;
+  }
   #app {
     padding: 12px;
   }
